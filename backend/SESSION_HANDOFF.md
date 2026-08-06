@@ -2,6 +2,8 @@
 
 **Purpose**: This file briefs a fresh Claude session (with no memory of the prior conversation) so work can continue seamlessly. Read this in full before doing anything.
 
+**See `PROJECT_CONTEXT_HANDOFF.md` for complete project history and continuation context** — a shorter, higher-level companion document (architecture summary, phase-by-phase status table, hard security rules, current next step) for anyone who needs the map before diving into this file's full module-by-module detail.
+
 **Written**: 2026-07-29, after completing Phase 2 Module 10 (Payment Management Infrastructure).
 **Updated**: 2026-07-29, after completing Phase 3 Module 11 (KYC Approval & Rejection Workflow).
 **Updated**: 2026-07-29, after completing Phase 3 Module 12 (Admin Reports & Analytics).
