@@ -6,6 +6,7 @@ import '../../models/notification_api_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/promotion_provider.dart';
 import '../../theme/dfx_responsive.dart';
 import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
@@ -434,11 +435,11 @@ class CustomerHomeScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: DFXSpacing.lg),
+              const SizedBox(height: DFXSpacing.md),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   gradient: const LinearGradient(
                     colors: [JROSColors.ink2, JROSColors.ink],
                     begin: Alignment.topLeft,
@@ -446,7 +447,7 @@ class CustomerHomeScreen extends ConsumerWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: JROSColors.ink.withValues(alpha: 0.18),
+                      color: JROSColors.ink.withValues(alpha: 0.2),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -455,12 +456,28 @@ class CustomerHomeScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('CURRENT GOLD SAVINGS',
-                        style: TextStyle(
-                            color: Color(0xFFB7ACC9),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('CURRENT GOLD SAVINGS',
+                            style: TextStyle(
+                                color: Color(0xFFB7ACC9),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6)),
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.savings_rounded,
+                              color: JROSColors.goldLight, size: 13),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -468,14 +485,17 @@ class CustomerHomeScreen extends ConsumerWidget {
                         Text(investedText,
                             style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold)),
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1)),
                         Text(weightText,
                             style: const TextStyle(
-                                color: JROSColors.goldLight, fontSize: 11.5)),
+                                color: JROSColors.goldLight,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600)),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 7),
                     // The dashboard endpoint has no "next due date" field
                     // (that lives in the per-scheme enrollment data, not this
                     // aggregate) — pending-payment count is the real signal
@@ -484,7 +504,7 @@ class CustomerHomeScreen extends ConsumerWidget {
                       Text(paymentsLineText,
                           style: const TextStyle(
                               color: Color(0xFFC9C0DB), fontSize: 11)),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 15),
                     Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
                     const SizedBox(height: 12),
                     Row(
@@ -506,9 +526,9 @@ class CustomerHomeScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: DFXSpacing.lg),
-              const _FestivalOfferBanner(),
-              const SizedBox(height: DFXSpacing.lg),
+              const SizedBox(height: DFXSpacing.md),
+              const _PromotionBannerCard(),
+              const SizedBox(height: DFXSpacing.md),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -631,44 +651,111 @@ class CustomerHomeScreen extends ConsumerWidget {
   }
 }
 
-/// Fully static — no dashboard/provider dependency — split out as its own
-/// const widget so it never rebuilds when dashboardProvider changes.
-class _FestivalOfferBanner extends StatelessWidget {
-  const _FestivalOfferBanner();
+/// Parses a "#RRGGBB"/"#AARRGGBB" hex string from the backend into a Color,
+/// falling back to [fallback] for null/malformed input — the promotion's
+/// styling is admin-entered free text, never trusted to always be valid.
+Color _parseHexColor(String? hex, Color fallback) {
+  if (hex == null || hex.isEmpty) return fallback;
+  var value = hex.replaceFirst('#', '');
+  if (value.length == 6) value = 'FF$value';
+  final parsed = int.tryParse(value, radix: 16);
+  return parsed != null ? Color(parsed) : fallback;
+}
+
+/// Backend-driven promotion banner (GET /customer/home-banner) — replaces
+/// the previously hardcoded "Festival Offer". Hides entirely (renders
+/// nothing) whenever the tenant has no active banner, on error, or while
+/// the very first frame is still loading — never a fabricated placeholder.
+class _PromotionBannerCard extends ConsumerWidget {
+  const _PromotionBannerCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bannerAsync = ref.watch(homeBannerProvider);
+    final banner = bannerAsync.valueOrNull;
+    if (banner == null) return const SizedBox.shrink();
+
+    final bg = _parseHexColor(banner.backgroundColor, const Color(0xFF3A1F52));
+    final bg2 = _parseHexColor(banner.backgroundColor, const Color(0xFF231436))
+        .withValues(alpha: 0.92);
+    final fg = _parseHexColor(banner.textColor, Colors.white);
+
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3A1F52), Color(0xFF231436)],
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          colors: [bg, bg2],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF3A1F52).withValues(alpha: 0.25),
+            color: bg.withValues(alpha: 0.28),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: const Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('🎁', style: TextStyle(fontSize: 22)),
-          SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Festival Offer',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12)),
-              Text('Flat 5% Bonus on New Schemes',
-                  style: TextStyle(color: JROSColors.goldLight, fontSize: 10.5)),
-            ],
-          ),
+          if (banner.storeName != null && banner.storeName!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  ClipOval(
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      color: Colors.white.withValues(alpha: 0.12),
+                      child: banner.storeLogoUrl != null && banner.storeLogoUrl!.isNotEmpty
+                          ? Image.network(
+                              banner.storeLogoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Icon(Icons.storefront_rounded, size: 10, color: fg),
+                            )
+                          : Icon(Icons.storefront_rounded, size: 10, color: fg),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(banner.storeName!,
+                      style: TextStyle(
+                          color: fg.withValues(alpha: 0.8),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          Text(banner.title,
+              style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15.5,
+                  height: 1.1)),
+          if (banner.subtitle != null && banner.subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(banner.subtitle!,
+                style: TextStyle(
+                    color: JROSColors.goldLight, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ],
+          if (banner.buttonText != null && banner.buttonText!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: JROSColors.goldLight,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(banner.buttonText!,
+                  style: const TextStyle(
+                      color: JROSColors.ink,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold)),
+            ),
+          ],
         ],
       ),
     );
