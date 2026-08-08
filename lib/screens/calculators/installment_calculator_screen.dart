@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../theme/dfx_responsive.dart';
 import '../../theme/jros_colors.dart';
 
 // ==========================================================================
@@ -134,7 +135,8 @@ class _InstallmentCalculatorScreenState
         iconTheme: const IconThemeData(color: JROSColors.ink),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context), vertical: 24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -29,6 +29,8 @@ android/key.properties
 ios/Flutter/Flutter.framework
 ios/Flutter/Flutter.podspec
 ios/Flutter/ephemeral/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
 ios/Pods/
 ios/.symlinks/
 ios/Runner.xcworkspace/xcshareddata/
@@ -53,12 +55,16 @@ web/.dart_tool/
 Thumbs.db
 
 # ==========================
-# Environment / Secrets (defense in depth — backend/.gitignore already
-# covers backend/.env specifically; this catches any stray .env anywhere
-# in the tree, at any depth)
+# Environment / Secrets (defense in depth — catches any stray .env
+# anywhere in the tree, at any depth)
 # ==========================
 **/.env
 !**/.env.example
+
+# ==========================
+# Duplicate development-only backend copy — never part of this repo
+# ==========================
+backend/
 
 # ==========================
 # Claude Code local runtime state (not app source)

@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_exception.dart';
+import '../../providers/auth_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 
-class ChangePasswordScreen extends StatefulWidget {
+// ============================================================================
+// CHANGE PASSWORD SCREEN — backend-backed
+// ============================================================================
+// POST /customer/change-password. The backend revokes refresh tokens on
+// other devices but not this session's, so no forced logout here — matches
+// the response message ("please log in again on OTHER devices").
+class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
 
   @override
-  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+  ConsumerState<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
 
-class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
+  bool _isSubmitting = false;
   bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureConfirm = true;
@@ -43,7 +55,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return JROSColors.success;
   }
 
-  void _handleChangePassword() {
+  Future<void> _handleChangePassword() async {
     if (_currentController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -72,12 +84,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('Password updated successfully!'),
-          backgroundColor: JROSColors.success),
-    );
-    Navigator.pop(context);
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(customerRepositoryProvider).changePassword(
+            oldPassword: _currentController.text,
+            newPassword: _newController.text,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Password updated successfully!'),
+            backgroundColor: JROSColors.success),
+      );
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: JROSColors.danger),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -94,7 +121,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         elevation: 0.5,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -186,10 +215,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: _handleChangePassword,
-                child: const Text('Update Password',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                onPressed: _isSubmitting ? null : _handleChangePassword,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Update Password',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
           ],

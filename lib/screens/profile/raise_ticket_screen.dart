@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/payment_models.dart';
-import '../../data/support_store.dart';
+import '../../core/api/api_exception.dart';
+import '../../providers/support_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 
-class RaiseTicketScreen extends StatefulWidget {
+// ============================================================================
+// RAISE TICKET SCREEN — backend-backed
+// ============================================================================
+// POST /customer/support/tickets. Category list kept client-side (no
+// categories endpoint exists) but no longer payment-flow-specific wording
+// beyond what was already there — categories map onto the free-text
+// `category` field the backend accepts, not an enum.
+class RaiseTicketScreen extends ConsumerStatefulWidget {
   const RaiseTicketScreen({super.key});
 
   @override
-  State<RaiseTicketScreen> createState() => _RaiseTicketScreenState();
+  ConsumerState<RaiseTicketScreen> createState() => _RaiseTicketScreenState();
 }
 
-class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
+class _RaiseTicketScreenState extends ConsumerState<RaiseTicketScreen> {
   final TextEditingController _subjectController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
   String selectedCategory = 'Payment Issue';
+  String? _error;
 
   final List<String> categories = [
     'Payment Issue',
@@ -32,37 +43,34 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
     super.dispose();
   }
 
-  void _submitTicket() {
+  Future<void> _submitTicket() async {
     if (_subjectController.text.trim().isEmpty ||
         _descController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Please fill in all fields to submit your problem.'),
-            backgroundColor: JROSColors.danger),
-      );
+      setState(() => _error = 'Please fill in all fields to submit your problem.');
       return;
     }
-
-    SupportStore.tickets.add(
-      SupportTicket(
-        category: selectedCategory,
-        subject: _subjectController.text.trim(),
-        description: _descController.text.trim(),
-        date: '25 Jul 2026',
-        status: 'Open',
-      ),
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('Support ticket raised successfully!'),
-          backgroundColor: JROSColors.success),
-    );
-    Navigator.pop(context);
+    setState(() => _error = null);
+    try {
+      await ref.read(createTicketProvider.notifier).submit(
+            subject: _subjectController.text.trim(),
+            description: _descController.text.trim(),
+            category: selectedCategory,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Support ticket raised successfully!'),
+            backgroundColor: JROSColors.success),
+      );
+      Navigator.pop(context);
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSubmitting = ref.watch(createTicketProvider);
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -73,7 +81,9 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
         elevation: 0.5,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,7 +95,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                     color: JROSColors.ink)),
             const SizedBox(height: 6),
             const Text(
-                'Our support team at Gold Palace Jewellers will review your issue and get back to you promptly.',
+                'Our support team will review your issue and get back to you promptly.',
                 style: TextStyle(fontSize: 12, color: JROSColors.inkSoft)),
             const SizedBox(height: 20),
             _buildLabel('Select Category'),
@@ -150,6 +160,11 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                 ),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!,
+                  style: const TextStyle(color: JROSColors.danger, fontSize: 12)),
+            ],
             const SizedBox(height: 28),
             SizedBox(
               width: double.infinity,
@@ -163,10 +178,16 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: _submitTicket,
-                child: const Text('Submit Ticket',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                onPressed: isSubmitting ? null : _submitTicket,
+                child: isSubmitting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Submit Ticket',
+                        style:
+                            TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
           ],

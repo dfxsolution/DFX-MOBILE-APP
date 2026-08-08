@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 
-class ChangeLanguageScreen extends StatefulWidget {
+// ============================================================================
+// CHANGE LANGUAGE SCREEN — locally persisted
+// ============================================================================
+// The backend has no preferred-language field, so this stays a local
+// preference — but it's now written to SharedPreferences via LanguagePrefs
+// (see auth_provider.dart) so it survives app restarts instead of resetting
+// to English every session, which was the old behavior (in-memory only).
+class ChangeLanguageScreen extends ConsumerStatefulWidget {
   final UserModel user;
   const ChangeLanguageScreen({super.key, required this.user});
 
   @override
-  State<ChangeLanguageScreen> createState() => _ChangeLanguageScreenState();
+  ConsumerState<ChangeLanguageScreen> createState() => _ChangeLanguageScreenState();
 }
 
-class _ChangeLanguageScreenState extends State<ChangeLanguageScreen> {
+class _ChangeLanguageScreenState extends ConsumerState<ChangeLanguageScreen> {
   late String selectedLang;
 
   final List<Map<String, String>> languages = [
@@ -41,7 +52,9 @@ class _ChangeLanguageScreenState extends State<ChangeLanguageScreen> {
         elevation: 0.5,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         child: Column(
           children: [
             Expanded(
@@ -117,8 +130,10 @@ class _ChangeLanguageScreenState extends State<ChangeLanguageScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                onPressed: () {
+                onPressed: () async {
                   widget.user.preferredLanguage = selectedLang;
+                  await ref.read(languagePrefsProvider).save(selectedLang);
+                  if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                         content: Text('Language updated to $selectedLang')),

@@ -356,6 +356,12 @@ class _MetalTabContentState extends State<MetalTabContent> {
         color: JROSColors.paper,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: JROSColors.line),
+        boxShadow: [
+          BoxShadow(
+              color: JROSColors.ink.withValues(alpha: 0.03),
+              blurRadius: 15,
+              offset: const Offset(0, 6)),
+        ],
       ),
       child: Column(
         children: [
@@ -489,6 +495,12 @@ class _MetalTabContentState extends State<MetalTabContent> {
         color: JROSColors.paper,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: JROSColors.line),
+        boxShadow: [
+          BoxShadow(
+              color: JROSColors.ink.withValues(alpha: 0.03),
+              blurRadius: 15,
+              offset: const Offset(0, 6)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,6 +558,12 @@ class _MetalTabContentState extends State<MetalTabContent> {
         color: JROSColors.paper,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: JROSColors.line),
+        boxShadow: [
+          BoxShadow(
+              color: JROSColors.ink.withValues(alpha: 0.03),
+              blurRadius: 15,
+              offset: const Offset(0, 6)),
+        ],
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),

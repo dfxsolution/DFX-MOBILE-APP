@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 
-class EditProfileScreen extends StatefulWidget {
+class EditProfileScreen extends ConsumerStatefulWidget {
   final UserModel user;
   const EditProfileScreen({super.key, required this.user});
 
   @override
-  State<EditProfileScreen> createState() => _EditProfileScreenState();
+  ConsumerState<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
-class _EditProfileScreenState extends State<EditProfileScreen> {
+class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _dobController;
   late TextEditingController _addressController;
   String _selectedGender = 'Not Specified';
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -37,13 +42,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _saveProfile() {
-    widget.user.name = _nameController.text;
-    widget.user.email = _emailController.text;
-    widget.user.dob = _dobController.text;
-    widget.user.address = _addressController.text;
-    widget.user.gender = _selectedGender;
+  Future<void> _saveProfile() async {
+    final name = _nameController.text.trim();
+    if (name.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Full name must be at least 2 characters.'),
+            backgroundColor: JROSColors.danger),
+      );
+      return;
+    }
 
+    setState(() => _isSaving = true);
+
+    // name/email are backend-tracked (PUT /customer/profile); dob/gender/
+    // address have no equivalent column yet (see UserModel's doc comment),
+    // so they're kept local-only exactly as this screen already did.
+    final ok = await ref.read(authProvider.notifier).updateProfile(
+          name: name,
+          email: _emailController.text.trim(),
+        );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (!ok) {
+      final message = ref.read(authProvider).errorMessage ??
+          'Could not update profile. Please try again.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: JROSColors.danger),
+      );
+      ref.read(authProvider.notifier).clearError();
+      return;
+    }
+
+    final user = ref.read(currentUserProvider);
+    if (user != null) {
+      user.dob = _dobController.text;
+      user.address = _addressController.text;
+      user.gender = _selectedGender;
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
           content: Text('Profile updated successfully!'),
@@ -65,7 +105,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.symmetric(
+              horizontal: DFXResponsive.horizontalPadding(context),
+              vertical: DFXSpacing.md),
           child: Card(
             color: JROSColors.paper,
             elevation: 0,
@@ -175,9 +217,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 borderRadius: BorderRadius.circular(10)),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
-                          onPressed: _saveProfile,
-                          child: const Text('Save Changes',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          onPressed: _isSaving ? null : _saveProfile,
+                          child: _isSaving
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                      color: Colors.white, strokeWidth: 2),
+                                )
+                              : const Text('Save Changes',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       ),
                     ],

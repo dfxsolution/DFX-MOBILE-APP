@@ -1,29 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/scheme_models.dart';
-import '../../data/scheme_store.dart';
+import '../../models/passbook_api_models.dart';
+import '../../models/scheme_api_models.dart';
+import '../../providers/passbook_provider.dart';
+import '../../providers/scheme_provider.dart';
 import '../../theme/jros_colors.dart';
 
 // ==========================================================================
-// RemainingBalanceCalculatorScreen (NEW ADDITION)
+// RemainingBalanceCalculatorScreen — backend-backed
 // ==========================================================================
-class RemainingBalanceCalculatorScreen extends StatefulWidget {
+// "Existing Scheme" mode now reads the customer's real ACTIVE enrollments
+// (enrollmentsProvider) and that enrollment's real passbook
+// (passbookProvider) for total/completed installments and monthly amount,
+// instead of the mock SchemeStore.activeSchemes.
+class RemainingBalanceCalculatorScreen extends ConsumerStatefulWidget {
   const RemainingBalanceCalculatorScreen({super.key});
 
   @override
-  State<RemainingBalanceCalculatorScreen> createState() =>
+  ConsumerState<RemainingBalanceCalculatorScreen> createState() =>
       _RemainingBalanceCalculatorScreenState();
 }
 
 class _RemainingBalanceCalculatorScreenState
-    extends State<RemainingBalanceCalculatorScreen>
+    extends ConsumerState<RemainingBalanceCalculatorScreen>
     with SingleTickerProviderStateMixin {
   // Modes: false = Existing Scheme, true = Manual Mode
   bool _isManualMode = false;
 
-  // State
-  ActiveSchemeModel? _selectedScheme;
+  EnrollmentModel? _selectedEnrollment;
 
   final TextEditingController _totalController = TextEditingController();
   final TextEditingController _completedController = TextEditingController();
@@ -38,17 +44,6 @@ class _RemainingBalanceCalculatorScreenState
   String _expectedDate = '';
 
   @override
-  void initState() {
-    super.initState();
-    if (SchemeStore.activeSchemes.isNotEmpty) {
-      _selectedScheme = SchemeStore.activeSchemes.first;
-      _populateFromScheme();
-    } else {
-      _isManualMode = true; // Force manual if no schemes
-    }
-  }
-
-  @override
   void dispose() {
     _totalController.dispose();
     _completedController.dispose();
@@ -56,24 +51,25 @@ class _RemainingBalanceCalculatorScreenState
     super.dispose();
   }
 
-  void _populateFromScheme() {
-    if (_selectedScheme != null) {
-      _totalController.text = _selectedScheme!.totalInstallments.toString();
-      _completedController.text =
-          _selectedScheme!.completedInstallments.toString();
-      _amountController.text =
-          _selectedScheme!.monthlyAmount.replaceAll(RegExp(r'[^0-9]'), '');
-      if (_showResults) _performCalculation();
-    }
+  void _populateFromPassbook(PassbookModel passbook) {
+    _totalController.text = passbook.durationMonths.toString();
+    _completedController.text = passbook.entryCount.toString();
+    _amountController.text = passbook.monthlyAmount.toStringAsFixed(0);
   }
 
-  void _toggleMode() {
+  void _selectEnrollment(EnrollmentModel? enrollment) {
+    setState(() {
+      _selectedEnrollment = enrollment;
+      _showResults = false;
+    });
+  }
+
+  void _toggleMode(List<EnrollmentModel> activeEnrollments) {
     setState(() {
       _isManualMode = !_isManualMode;
       _showResults = false;
-      if (!_isManualMode && SchemeStore.activeSchemes.isNotEmpty) {
-        _selectedScheme = SchemeStore.activeSchemes.first;
-        _populateFromScheme();
+      if (!_isManualMode && activeEnrollments.isNotEmpty) {
+        _selectedEnrollment = activeEnrollments.first;
       } else {
         _totalController.clear();
         _completedController.clear();
@@ -85,13 +81,13 @@ class _RemainingBalanceCalculatorScreenState
   void _reset() {
     setState(() {
       _showResults = false;
-      if (!_isManualMode && _selectedScheme != null) {
-        _populateFromScheme();
-      } else {
+      if (_isManualMode) {
         _totalController.clear();
         _completedController.clear();
         _amountController.clear();
       }
+      // Non-manual mode: fields are re-populated reactively from the
+      // passbook watcher in build(), nothing to do here.
       FocusScope.of(context).unfocus();
     });
   }
@@ -185,6 +181,26 @@ class _RemainingBalanceCalculatorScreenState
 
   @override
   Widget build(BuildContext context) {
+    final enrollmentsAsync = ref.watch(enrollmentsProvider);
+    final activeEnrollments = (enrollmentsAsync.valueOrNull ?? const [])
+        .where((e) => e.status == kEnrollmentActive)
+        .toList();
+
+    if (!_isManualMode &&
+        _selectedEnrollment == null &&
+        activeEnrollments.isNotEmpty) {
+      _selectedEnrollment = activeEnrollments.first;
+    }
+    if (!_isManualMode &&
+        activeEnrollments.isEmpty &&
+        enrollmentsAsync is! AsyncLoading) {
+      _isManualMode = true; // No active schemes to source from.
+    }
+
+    if (!_isManualMode && _selectedEnrollment != null) {
+      ref.watch(passbookProvider(_selectedEnrollment!.id)).whenData(_populateFromPassbook);
+    }
+
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -247,7 +263,7 @@ class _RemainingBalanceCalculatorScreenState
                     ],
                   ),
                 ),
-                if (SchemeStore.activeSchemes.isNotEmpty)
+                if (activeEnrollments.isNotEmpty)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: JROSColors.goldDim,
@@ -258,7 +274,7 @@ class _RemainingBalanceCalculatorScreenState
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
                     ),
-                    onPressed: _toggleMode,
+                    onPressed: () => _toggleMode(activeEnrollments),
                     icon: const Icon(Icons.swap_vert_rounded, size: 20),
                     label: const Text('Swap',
                         style: TextStyle(fontWeight: FontWeight.bold)),
@@ -290,8 +306,8 @@ class _RemainingBalanceCalculatorScreenState
                     if (!_isManualMode) ...[
                       _buildSectionLabel('Select Your Scheme'),
                       _buildDropdownContainer(
-                        child: DropdownButton<ActiveSchemeModel>(
-                          value: _selectedScheme,
+                        child: DropdownButton<EnrollmentModel>(
+                          value: _selectedEnrollment,
                           isExpanded: true,
                           underline: const SizedBox(),
                           icon: const Icon(Icons.keyboard_arrow_down_rounded,
@@ -300,21 +316,14 @@ class _RemainingBalanceCalculatorScreenState
                               color: JROSColors.ink,
                               fontSize: 15,
                               fontWeight: FontWeight.w600),
-                          items: SchemeStore.activeSchemes.map((scheme) {
-                            return DropdownMenuItem<ActiveSchemeModel>(
-                              value: scheme,
-                              child: Text(scheme.name,
+                          items: activeEnrollments.map((enrollment) {
+                            return DropdownMenuItem<EnrollmentModel>(
+                              value: enrollment,
+                              child: Text(enrollment.schemeName,
                                   overflow: TextOverflow.ellipsis),
                             );
                           }).toList(),
-                          onChanged: (ActiveSchemeModel? val) {
-                            if (val != null) {
-                              setState(() {
-                                _selectedScheme = val;
-                                _populateFromScheme();
-                              });
-                            }
-                          },
+                          onChanged: _selectEnrollment,
                         ),
                       ),
                       const SizedBox(height: 24),

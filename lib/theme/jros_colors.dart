@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 
+import 'dfx_colors.dart';
+
 // ============================================================================
 // DESIGN SYSTEM TOKENS & COLOR PALETTE
 // ============================================================================
+// Re-points every existing token name at the canonical DFX Solution palette
+// (see dfx_colors.dart) — every screen already reads JROSColors.*, so
+// changing the values here re-skins the whole app without per-screen edits.
 class JROSColors {
-  static const Color ink = Color(0xFF1C1428);
-  static const Color ink2 = Color(0xFF2A1E3B);
-  static const Color inkSoft = Color(0xFF4A3D5C);
-  static const Color gold = Color(0xFFC79A2B);
-  static const Color goldLight = Color(0xFFE8C766);
-  static const Color goldDim = Color(0x33C79A2B);
-  static const Color cream = Color(0xFFFAF7F0);
-  static const Color paper = Color(0xFFFFFFFF);
-  static const Color line = Color(0xFFEAE3D3);
-  static const Color success = Color(0xFF2F9E5B);
-  static const Color successBg = Color(0xFFE7F5EC);
-  static const Color warning = Color(0xFFE67E22);
-  static const Color danger = Color(0xFFC24545);
+  static const Color ink = DFXColors.navy;
+  static const Color ink2 = DFXColors.navySoft;
+  static const Color inkSoft = DFXColors.slate;
+  static const Color gold = DFXColors.blue;
+  static const Color goldLight = DFXColors.blueLight;
+  static const Color goldDim = DFXColors.blueTint;
+  static const Color cream = DFXColors.surface;
+  static const Color paper = DFXColors.white;
+  static const Color line = DFXColors.border;
+  static const Color success = DFXColors.success;
+  static const Color successBg = DFXColors.successBg;
+  static const Color warning = DFXColors.warning;
+  static const Color danger = DFXColors.danger;
 }

@@ -1,32 +1,79 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/notification_store.dart';
-import '../../data/scheme_store.dart';
+import '../../models/dashboard_model.dart';
+import '../../models/notification_api_model.dart';
 import '../../models/user_model.dart';
+import '../../providers/dashboard_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 import '../payments/payments_screen.dart';
 import '../profile/profile_screen.dart';
 import '../schemes/digital_passbook_screen.dart';
-import '../schemes/scheme_details_screen.dart';
 import '../schemes/schemes_list_screen.dart';
 import 'branch_locator_screen.dart';
 import 'live_rates_screen.dart';
 import 'refer_earn_screen.dart';
 
+/// Indian-style thousands separator (e.g. 78500 -> "78,500"), matching the
+/// formatting the previous hardcoded mock values already used. No `intl`
+/// dependency added for one call site.
+String _formatAmount(double amount) {
+  final rounded = amount.round();
+  final digits = rounded.abs().toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < digits.length; i++) {
+    final posFromEnd = digits.length - i;
+    if (i > 0 && posFromEnd == 3) {
+      buffer.write(',');
+    } else if (i > 0 && posFromEnd > 3 && (posFromEnd - 3) % 2 == 0) {
+      buffer.write(',');
+    }
+    buffer.write(digits[i]);
+  }
+  return (rounded < 0 ? '-' : '') + buffer.toString();
+}
+
 // ============================================================================
 // 7.1 CUSTOMER HOME DASHBOARD
 // ============================================================================
-class CustomerHomeScreen extends StatefulWidget {
+class CustomerHomeScreen extends ConsumerWidget {
   final UserModel user;
   const CustomerHomeScreen({super.key, required this.user});
 
   @override
-  State<CustomerHomeScreen> createState() => _CustomerHomeScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dashboardAsync = ref.watch(dashboardProvider);
+    final DashboardData? dashboard = dashboardAsync.valueOrNull;
+    final bool isDashboardLoading = dashboardAsync.isLoading;
 
-class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
-  @override
-  Widget build(BuildContext context) {
+    // Gold and silver both carry real backend values once Module 31 (live
+    // market rate sync) is active for the tenant; both fall back to "—/g"
+    // (not a fabricated number) when neither the manual daily-entry path
+    // nor Module 31 has a rate yet. The "▲ +1.25%"/"▲ +0.80%" change figures
+    // below still have no backend equivalent — daily % change needs a
+    // second historical data point the dashboard endpoint doesn't provide —
+    // and are left as a disclosed gap, not fabricated.
+    final String goldRateText = dashboard?.goldRate24k != null
+        ? '₹${_formatAmount(dashboard!.goldRate24k!)} /g'
+        : (isDashboardLoading ? 'Loading…' : '— /g');
+    final String silverRateText = dashboard?.silverRate999 != null
+        ? '₹${_formatAmount(dashboard!.silverRate999!)} /g'
+        : (isDashboardLoading ? 'Loading…' : '— /g');
+
+    final String investedText =
+        dashboard != null ? '₹${_formatAmount(dashboard.totalInvested)}' : '—';
+    final String weightText = dashboard != null
+        ? 'Total Weight: ${dashboard.totalGoldGrams.toStringAsFixed(3)} g'
+        : (isDashboardLoading ? 'Loading…' : 'Total Weight: — g');
+    final String paymentsLineText = dashboard != null
+        ? (dashboard.pendingPaymentCount > 0
+            ? '${dashboard.pendingPaymentCount} payment${dashboard.pendingPaymentCount == 1 ? '' : 's'} pending'
+            : 'No pending payments')
+        : (isDashboardLoading ? 'Loading payment status…' : '');
+
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -35,8 +82,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         title: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 32,
+              height: 32,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 color: JROSColors.ink,
@@ -46,7 +93,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   'JR',
                   style: TextStyle(
                     color: JROSColors.goldLight,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -55,7 +102,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                widget.user.jewelleryProvider,
+                user.jewelleryProvider.isEmpty
+                    ? 'DFX Solution'
+                    : user.jewelleryProvider,
                 style: const TextStyle(
                   color: JROSColors.ink,
                   fontSize: 15,
@@ -67,46 +116,46 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  NotificationStore.unreadCount > 0
-                      ? Icons.notifications_active
-                      : Icons.notifications_none,
-                  color: JROSColors.ink,
-                ),
-                if (NotificationStore.unreadCount > 0)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        color: JROSColors.danger,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 14,
-                        minHeight: 14,
-                      ),
-                      child: Text(
-                        '${NotificationStore.unreadCount}',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold),
-                        textAlign: TextAlign.center,
+          Consumer(builder: (context, ref, _) {
+            final unreadAsync = ref.watch(unreadNotificationCountProvider);
+            final unread = unreadAsync.valueOrNull ?? 0;
+            return IconButton(
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    unread > 0
+                        ? Icons.notifications_active
+                        : Icons.notifications_none,
+                    color: JROSColors.ink,
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: -2,
+                      top: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                        decoration: const BoxDecoration(
+                          color: JROSColors.danger,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 14,
+                          minHeight: 14,
+                        ),
+                        child: Text(
+                          unread > 9 ? '9+' : '$unread',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            onPressed: () {
-              setState(() {
-                NotificationStore.unreadCount = 0;
-              });
+                ],
+              ),
+              onPressed: () {
               showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
@@ -119,24 +168,61 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   content: SizedBox(
                     width: double.maxFinite,
                     height: 300,
-                    child: NotificationStore.notifications.isEmpty
-                        ? const Center(
-                            child: Text('No new notifications',
-                                style: TextStyle(color: JROSColors.inkSoft)))
-                        : ListView.builder(
-                            itemCount: NotificationStore.notifications.length,
-                            itemBuilder: (context, index) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.info_outline,
-                                  color: JROSColors.gold),
-                              title: Text(
-                                  NotificationStore.notifications[index],
-                                  style: const TextStyle(
-                                      fontSize: 13, color: JROSColors.ink)),
-                            ),
-                          ),
+                    child: Consumer(builder: (context, ref, _) {
+                      final notificationsAsync = ref.watch(notificationsProvider);
+                      return notificationsAsync.when(
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, _) => const Center(
+                            child: Text('Could not load notifications',
+                                style: TextStyle(color: JROSColors.inkSoft))),
+                        data: (items) => items.isEmpty
+                            ? const Center(
+                                child: Text('No new notifications',
+                                    style: TextStyle(color: JROSColors.inkSoft)))
+                            : ListView.builder(
+                                itemCount: items.length,
+                                itemBuilder: (context, index) {
+                                  final NotificationModel n = items[index];
+                                  return ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(Icons.info_outline,
+                                        color: n.isRead
+                                            ? JROSColors.inkSoft
+                                            : JROSColors.gold),
+                                    title: Text(n.title,
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: n.isRead
+                                                ? FontWeight.normal
+                                                : FontWeight.bold,
+                                            color: JROSColors.ink)),
+                                    subtitle: Text(n.message,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: JROSColors.inkSoft)),
+                                    onTap: n.isRead
+                                        ? null
+                                        : () => ref
+                                            .read(notificationActionsProvider
+                                                .notifier)
+                                            .markAsRead(n.id),
+                                  );
+                                },
+                              ),
+                      );
+                    }),
                   ),
                   actions: [
+                    Consumer(builder: (context, ref, _) {
+                      return TextButton(
+                        onPressed: () => ref
+                            .read(notificationActionsProvider.notifier)
+                            .markAllAsRead(),
+                        child: const Text('Mark all read',
+                            style: TextStyle(color: JROSColors.gold)),
+                      );
+                    }),
                     TextButton(
                         onPressed: () => Navigator.pop(context),
                         child: const Text('Close',
@@ -146,27 +232,33 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   ],
                 ),
               );
-            },
-          ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => ProfileScreen(user: widget.user)),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16.0),
-              child: CircleAvatar(
-                radius: 16,
-                backgroundColor: JROSColors.goldDim,
-                child: Text(
-                  widget.user.initials,
-                  style: const TextStyle(
-                      color: Color(0xFF8A6A1C),
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold),
+              },
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => ProfileScreen(user: user)),
+                  );
+                },
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: JROSColors.goldDim,
+                  child: Text(
+                    user.initials,
+                    style: const TextStyle(
+                        color: Color(0xFF8A6A1C),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ),
@@ -174,89 +266,161 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+              horizontal: DFXResponsive.horizontalPadding(context),
+              vertical: DFXSpacing.md),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hello, ${widget.user.firstName} 👋',
+                'Hello, ${user.firstName} 👋',
                 style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: JROSColors.ink),
               ),
+              const SizedBox(height: DFXSpacing.md),
+              if (dashboardAsync.hasError)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  child: Material(
+                    color: JROSColors.danger.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => ref.invalidate(dashboardProvider),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.refresh,
+                                size: 16, color: JROSColors.danger),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                "Couldn't load your latest savings — tap to retry.",
+                                style: TextStyle(
+                                    color: JROSColors.danger, fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const LiveRatesScreen(initialIndex: 0)),
-                        );
-                      },
-                      child: Container(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: JROSColors.paper,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: JROSColors.line),
+                        boxShadow: [
+                          BoxShadow(
+                            color: JROSColors.ink.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const LiveRatesScreen(initialIndex: 0)),
+                            );
+                          },
+                          child: Padding(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: JROSColors.paper,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: JROSColors.line),
-                        ),
-                        child: const Column(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Gold Rate (24K)',
-                                style: TextStyle(
-                                    color: Colors.grey, fontSize: 11)),
-                            SizedBox(height: 4),
-                            Text('₹9,820 /g',
-                                style: TextStyle(
+                            const Row(
+                              children: [
+                                Icon(Icons.stacked_line_chart_rounded,
+                                    color: JROSColors.gold, size: 13),
+                                SizedBox(width: 5),
+                                Text('Gold Rate (24K)',
+                                    style: TextStyle(
+                                        color: Colors.grey, fontSize: 11)),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(goldRateText,
+                                style: const TextStyle(
                                     fontSize: 16, fontWeight: FontWeight.bold)),
-                            SizedBox(height: 2),
-                            Text('▲ +1.25%',
+                            const SizedBox(height: 2),
+                            // No backend field for day-over-day change yet —
+                            // see the note above goldRateText.
+                            const Text('▲ +1.25%',
                                 style: TextStyle(
                                     color: JROSColors.success,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold)),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const LiveRatesScreen(initialIndex: 1)),
-                        );
-                      },
-                      child: Container(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: JROSColors.paper,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: JROSColors.line),
+                        boxShadow: [
+                          BoxShadow(
+                            color: JROSColors.ink.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const LiveRatesScreen(initialIndex: 1)),
+                            );
+                          },
+                          child: Padding(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: JROSColors.paper,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: JROSColors.line),
-                        ),
-                        child: const Column(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Silver Rate (999)',
-                                style: TextStyle(
-                                    color: Colors.grey, fontSize: 11)),
-                            SizedBox(height: 4),
-                            Text('₹118 /g',
-                                style: TextStyle(
+                            const Row(
+                              children: [
+                                Icon(Icons.circle_rounded,
+                                    color: JROSColors.inkSoft, size: 10),
+                                SizedBox(width: 6),
+                                Text('Silver Rate (999)',
+                                    style: TextStyle(
+                                        color: Colors.grey, fontSize: 11)),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(silverRateText,
+                                style: const TextStyle(
                                     fontSize: 16, fontWeight: FontWeight.bold)),
-                            SizedBox(height: 2),
-                            Text('▲ +0.80%',
+                            const SizedBox(height: 2),
+                            const Text('▲ +0.80%',
                                 style: TextStyle(
                                     color: JROSColors.success,
                                     fontSize: 11,
@@ -266,17 +430,27 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       ),
                     ),
                   ),
+                    ),
+                  ),
                 ],
               ),
+              const SizedBox(height: DFXSpacing.lg),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   gradient: const LinearGradient(
                     colors: [JROSColors.ink2, JROSColors.ink],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: JROSColors.ink.withValues(alpha: 0.18),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,52 +465,50 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text('₹78,500',
-                            style: TextStyle(
+                        Text(investedText,
+                            style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold)),
-                        Text(
-                            'Total Weight: ${SchemeStore.activeSchemes.isNotEmpty ? SchemeStore.activeSchemes[0].goldSaved : "0.0 g"}',
+                        Text(weightText,
                             style: const TextStyle(
                                 color: JROSColors.goldLight, fontSize: 11.5)),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    const Text('Next Installment: 25 Jul 2026 · ₹10,000',
-                        style:
-                            TextStyle(color: Color(0xFFC9C0DB), fontSize: 11)),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF3A1F52), Color(0xFF231436)],
-                  ),
-                ),
-                child: const Row(
-                  children: [
-                    Text('🎁', style: TextStyle(fontSize: 22)),
-                    SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // The dashboard endpoint has no "next due date" field
+                    // (that lives in the per-scheme enrollment data, not this
+                    // aggregate) — pending-payment count is the real signal
+                    // this endpoint actually provides.
+                    if (paymentsLineText.isNotEmpty)
+                      Text(paymentsLineText,
+                          style: const TextStyle(
+                              color: Color(0xFFC9C0DB), fontSize: 11)),
+                    const SizedBox(height: 14),
+                    Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                    const SizedBox(height: 12),
+                    Row(
                       children: [
-                        Text('Festival Offer',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12)),
-                        Text('Flat 5% Bonus on New Schemes',
-                            style: TextStyle(
-                                color: JROSColors.goldLight, fontSize: 10.5)),
+                        const Icon(Icons.workspace_premium_rounded,
+                            color: JROSColors.goldLight, size: 15),
+                        const SizedBox(width: 6),
+                        Text(
+                          dashboard != null
+                              ? '${dashboard.activeEnrollmentCount} Active Scheme${dashboard.activeEnrollmentCount == 1 ? '' : 's'}'
+                              : (isDashboardLoading ? 'Loading…' : '— Active Schemes'),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: DFXSpacing.lg),
+              const _FestivalOfferBanner(),
+              const SizedBox(height: DFXSpacing.lg),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -352,7 +524,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     crossAxisCount: 3,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
-                    childAspectRatio: 1.35,
+                    childAspectRatio: 1.5,
                     children: [
                       _buildQuickActionButton(
                           context,
@@ -367,13 +539,16 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                           context,
                           '💳',
                           'Pay Installment',
+                          // Payment gateway integration is on hold (see
+                          // Module 4 report) — there is no real scheme to
+                          // deep-link into a payment flow for, so this opens
+                          // the real scheme list instead of a hardcoded mock
+                          // scheme name.
                           () => Navigator.push(
                               context,
                               MaterialPageRoute(
                                   builder: (context) =>
-                                      const SchemeDetailsScreen(
-                                          schemeName:
-                                              'Monthly Gold Plan (11+1)')))),
+                                      const SchemesListScreen()))),
                       _buildQuickActionButton(
                           context,
                           '📒',
@@ -414,6 +589,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: DFXSpacing.md),
             ],
           ),
         ),
@@ -430,6 +606,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           color: JROSColors.paper,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: JROSColors.line),
+          boxShadow: [
+            BoxShadow(
+              color: JROSColors.ink.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -443,6 +626,50 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                     color: JROSColors.ink)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Fully static — no dashboard/provider dependency — split out as its own
+/// const widget so it never rebuilds when dashboardProvider changes.
+class _FestivalOfferBanner extends StatelessWidget {
+  const _FestivalOfferBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3A1F52), Color(0xFF231436)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF3A1F52).withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: const Row(
+        children: [
+          Text('🎁', style: TextStyle(fontSize: 22)),
+          SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Festival Offer',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12)),
+              Text('Flat 5% Bonus on New Schemes',
+                  style: TextStyle(color: JROSColors.goldLight, fontSize: 10.5)),
+            ],
+          ),
+        ],
       ),
     );
   }

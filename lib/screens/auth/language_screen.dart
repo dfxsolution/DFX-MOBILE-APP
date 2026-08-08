@@ -36,18 +36,18 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: JROSColors.cream,
-                    border: Border.all(color: JROSColors.line),
+              Material(
+                color: JROSColors.cream,
+                shape: const CircleBorder(side: BorderSide(color: JROSColors.line)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.pop(context),
+                  child: const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.arrow_back,
+                        color: JROSColors.ink, size: 18),
                   ),
-                  child: const Icon(Icons.arrow_back,
-                      color: JROSColors.ink, size: 18),
                 ),
               ),
               const SizedBox(height: 20),

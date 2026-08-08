@@ -1,92 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/product_models.dart';
+import '../../core/api/api_exception.dart';
+import '../../models/wishlist_api_models.dart';
+import '../../providers/wishlist_provider.dart';
 import '../../theme/jros_colors.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../widgets/catalogue_product_card.dart';
+import '../../widgets/catalogue_product_image.dart';
+import 'product_details_screen.dart';
 
 // ============================================================================
-// PREMIUM WISHLIST SCREEN (NEW ADDITION)
+// WISHLIST SCREEN — backend-backed
 // ============================================================================
-
-class WishlistScreen extends StatefulWidget {
+// Wired to GET/DELETE /customer/wishlist. The old mock's "Made to Order"
+// availability badge, star rating, and "Book Visit" per-card button are
+// dropped — WishlistItemResponse has no availability/rating field, and the
+// enquire/book-visit flow already exists as a real action on Product
+// Details. Share button removed too (no share target exists yet).
+class WishlistScreen extends ConsumerWidget {
   const WishlistScreen({super.key});
 
-  @override
-  State<WishlistScreen> createState() => _WishlistScreenState();
-}
-
-class _WishlistScreenState extends State<WishlistScreen> {
-  // Using the PremiumProductModel from the previous step
-  List<PremiumProductModel> _wishlistItems = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMockWishlist();
-  }
-
-  void _loadMockWishlist() {
-    // Populate with some initial mock data
-    _wishlistItems = [
-      PremiumProductModel(
-        id: 'W1',
-        name: 'Royal Antique Lakshmi Haar',
-        metal: 'Gold',
-        purity: '22K',
-        weight: '45.50 g',
-        makingCharges: '14%',
-        price: '₹3,45,000',
-        isAvailable: true,
-        rating: 4.8,
-      ),
-      PremiumProductModel(
-        id: 'W2',
-        name: 'Diamond Solitaire Ring',
-        metal: 'Gold',
-        purity: '18K',
-        weight: '4.20 g',
-        makingCharges: '10%',
-        price: '₹48,500',
-        isAvailable: false,
-        rating: 4.9,
-      ),
-      PremiumProductModel(
-        id: 'W3',
-        name: 'Silver Payal Set',
-        metal: 'Silver',
-        purity: '925',
-        weight: '85.00 g',
-        makingCharges: '15%',
-        price: '₹9,800',
-        isAvailable: true,
-        rating: 4.2,
-      ),
-    ];
-  }
-
-  void _removeItem(int index) {
-    final removedItem = _wishlistItems[index];
-    setState(() {
-      _wishlistItems.removeAt(index);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${removedItem.name} removed from Wishlist'),
-        backgroundColor: JROSColors.ink,
-        action: SnackBarAction(
-          label: 'Undo',
-          textColor: JROSColors.gold,
-          onPressed: () {
-            setState(() {
-              _wishlistItems.insert(index, removedItem);
-            });
-          },
-        ),
+  void _openProduct(BuildContext context, String productId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsHeroScreen(productId: productId),
       ),
     );
   }
 
+  Future<void> _removeItem(
+      BuildContext context, WidgetRef ref, WishlistItemModel item) async {
+    try {
+      await ref
+          .read(wishlistToggleProvider.notifier)
+          .toggle(item.productId, true);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${item.productName} removed from Wishlist'),
+            backgroundColor: JROSColors.ink,
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: JROSColors.danger),
+        );
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wishlistAsync = ref.watch(wishlistProvider);
+
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -98,40 +68,54 @@ class _WishlistScreenState extends State<WishlistScreen> {
                     color: JROSColors.ink,
                     fontSize: 18,
                     fontWeight: FontWeight.bold)),
-            Text('${_wishlistItems.length} Items Saved',
-                style: const TextStyle(
-                    color: JROSColors.inkSoft,
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal)),
+            Text(
+              wishlistAsync.maybeWhen(
+                data: (items) => '${items.length} Items Saved',
+                orElse: () => '',
+              ),
+              style: const TextStyle(
+                  color: JROSColors.inkSoft,
+                  fontSize: 12,
+                  fontWeight: FontWeight.normal),
+            ),
           ],
         ),
         backgroundColor: JROSColors.cream,
         elevation: 0.5,
         iconTheme: const IconThemeData(color: JROSColors.ink),
-        actions: [
-          if (_wishlistItems.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.share_outlined, color: JROSColors.ink),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Preparing Wishlist to share...')),
-                );
-              },
-            ),
-          const SizedBox(width: 8),
-        ],
       ),
-      body: _wishlistItems.isEmpty ? _buildEmptyState() : _buildWishlistGrid(),
-      bottomNavigationBar:
-          _wishlistItems.isEmpty ? null : _buildBottomActionBar(),
+      body: wishlistAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline,
+                    color: JROSColors.danger, size: 36),
+                const SizedBox(height: 12),
+                Text(
+                  err is ApiException ? err.message : 'Could not load your wishlist.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: JROSColors.inkSoft, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(wishlistProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        data: (items) =>
+            items.isEmpty ? _buildEmptyState(context) : _buildGrid(context, ref, items),
+      ),
     );
   }
 
-  // ==========================================================================
-  // EMPTY STATE
-  // ==========================================================================
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -184,27 +168,24 @@ class _WishlistScreenState extends State<WishlistScreen> {
     );
   }
 
-  // ==========================================================================
-  // WISHLIST GRID
-  // ==========================================================================
-  Widget _buildWishlistGrid() {
+  Widget _buildGrid(
+      BuildContext context, WidgetRef ref, List<WishlistItemModel> items) {
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+      padding: EdgeInsets.symmetric(
+          horizontal: DFXResponsive.horizontalPadding(context), vertical: 20.0),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.50, // Taller cards to fit details and buttons
+        childAspectRatio: 0.62,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
       ),
-      itemCount: _wishlistItems.length,
-      itemBuilder: (context, index) {
-        final item = _wishlistItems[index];
-        return _buildWishlistCard(item, index);
-      },
+      itemCount: items.length,
+      itemBuilder: (context, index) =>
+          _buildCard(context, ref, items[index]),
     );
   }
 
-  Widget _buildWishlistCard(PremiumProductModel product, int index) {
+  Widget _buildCard(BuildContext context, WidgetRef ref, WishlistItemModel item) {
     return Container(
       decoration: BoxDecoration(
         color: JROSColors.paper,
@@ -221,104 +202,60 @@ class _WishlistScreenState extends State<WishlistScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Image Area
           Expanded(
             flex: 5,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: JROSColors.cream,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Stack(
-                children: [
-                  Center(
-                    child: Icon(Icons.diamond_outlined,
-                        size: 40,
-                        color: JROSColors.gold.withValues(alpha: 0.2)),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CatalogueProductImage(
+                    storagePath: item.productImagePath,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(20)),
                   ),
-                  // Remove Button
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GestureDetector(
-                      onTap: () => _removeItem(index),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: JROSColors.paper.withValues(alpha: 0.9),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: JROSColors.line),
-                        ),
-                        child: const Icon(Icons.close_rounded,
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Material(
+                    color: JROSColors.paper.withValues(alpha: 0.9),
+                    shape: const CircleBorder(
+                        side: BorderSide(color: JROSColors.line)),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _removeItem(context, ref, item),
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(Icons.close_rounded,
                             size: 16, color: JROSColors.inkSoft),
                       ),
                     ),
                   ),
-                  // Availability Badge
-                  if (!product.isAvailable)
-                    Positioned(
-                      bottom: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFDECEE),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: JROSColors.danger.withValues(alpha: 0.3)),
-                        ),
-                        child: const Text('Made to Order',
-                            style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: JROSColors.danger)),
-                      ),
-                    )
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          // Details Area
           Expanded(
-            flex: 6,
+            flex: 5,
             child: Padding(
               padding: const EdgeInsets.all(12.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: JROSColors.ink),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${product.purity} ${product.metal}',
-                        style: const TextStyle(
-                            fontSize: 11, color: JROSColors.inkSoft),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Wt: ${product.weight}',
-                        style: const TextStyle(
-                            fontSize: 11, color: JROSColors.inkSoft),
-                      ),
-                    ],
+                  Text(
+                    item.productName,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: JROSColors.ink),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        product.price,
+                        formatCataloguePrice(item.productPrice),
                         style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
@@ -327,28 +264,20 @@ class _WishlistScreenState extends State<WishlistScreen> {
                       const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
-                        height: 36,
+                        height: 32,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                JROSColors.ink, // Turns the button Black
-                            foregroundColor:
-                                Colors.white, // Turns the text White
+                            backgroundColor: JROSColors.ink,
+                            foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                                borderRadius: BorderRadius.circular(8)),
+                            padding: EdgeInsets.zero,
                           ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text(
-                                      'Booking visit for ${product.name}...')),
-                            );
-                          },
-                          child: const Text('Book Visit',
+                          onPressed: () => _openProduct(context, item.productId),
+                          child: const Text('View Details',
                               style: TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.bold)),
+                                  fontSize: 11, fontWeight: FontWeight.bold)),
                         ),
                       ),
                     ],
@@ -358,81 +287,6 @@ class _WishlistScreenState extends State<WishlistScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // ==========================================================================
-  // BOTTOM ACTION BAR
-  // ==========================================================================
-  Widget _buildBottomActionBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      decoration: BoxDecoration(
-        color: JROSColors.paper,
-        border: const Border(top: BorderSide(color: JROSColors.line)),
-        boxShadow: [
-          BoxShadow(
-            color: JROSColors.ink.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          )
-        ],
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: JROSColors.ink,
-                  side: const BorderSide(color: JROSColors.line, width: 1.5),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Opening WhatsApp Enquiry...')));
-                },
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                    SizedBox(width: 8),
-                    Text('Enquire',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: JROSColors.gold,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  shadowColor: JROSColors.gold.withValues(alpha: 0.5),
-                ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content:
-                          Text('Booking Visit for all Wishlist items...')));
-                },
-                child: const Text('Book Store Visit',
-                    style:
-                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

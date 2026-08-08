@@ -40,29 +40,52 @@ class _MainCustomerNavigationState extends State<MainCustomerNavigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        selectedItemColor: JROSColors.gold,
-        unselectedItemColor: JROSColors.inkSoft,
-        backgroundColor: JROSColors.paper,
-        type: BottomNavigationBarType.fixed,
-        selectedFontSize: 10,
-        unselectedFontSize: 10,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.workspace_premium), label: 'Schemes'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.storefront_rounded), label: 'Shop'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.calculate_rounded), label: 'Calculator'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+                color: JROSColors.ink.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, -4)),
+          ],
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          selectedItemColor: JROSColors.gold,
+          unselectedItemColor: JROSColors.inkSoft,
+          backgroundColor: JROSColors.paper,
+          type: BottomNavigationBarType.fixed,
+          selectedFontSize: 10,
+          unselectedFontSize: 10,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          items: const [
+            BottomNavigationBarItem(
+                icon: Icon(Icons.home_outlined),
+                activeIcon: Icon(Icons.home_rounded),
+                label: 'Home'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.workspace_premium_outlined),
+                activeIcon: Icon(Icons.workspace_premium_rounded),
+                label: 'Schemes'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.storefront_outlined),
+                activeIcon: Icon(Icons.storefront_rounded),
+                label: 'Shop'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.calculate_outlined),
+                activeIcon: Icon(Icons.calculate_rounded),
+                label: 'Calculator'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline_rounded),
+                activeIcon: Icon(Icons.person_rounded),
+                label: 'Profile'),
+          ],
+        ),
       ),
     );
   }

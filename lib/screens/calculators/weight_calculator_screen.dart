@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/gold_rate_provider.dart';
+import '../../theme/dfx_responsive.dart';
 import '../../theme/jros_colors.dart';
 
 // ==========================================================================
 // WeightCalculatorScreen
 // ==========================================================================
-class WeightCalculatorScreen extends StatefulWidget {
+// Gold rate is live via goldRateProvider. Silver has no backend rate field,
+// so it stays a fixed, non-refreshable placeholder — out of scope for the
+// gold-rate task.
+class WeightCalculatorScreen extends ConsumerStatefulWidget {
   const WeightCalculatorScreen({super.key});
 
   @override
-  State<WeightCalculatorScreen> createState() => _WeightCalculatorScreenState();
+  ConsumerState<WeightCalculatorScreen> createState() => _WeightCalculatorScreenState();
 }
 
-class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
+class _WeightCalculatorScreenState extends ConsumerState<WeightCalculatorScreen>
     with SingleTickerProviderStateMixin {
   // Config States
   String _selectedMetal = 'Gold';
@@ -27,10 +33,8 @@ class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
   // true  = Weight to Money (Reverse)
   bool _isReverseMode = false;
 
-  // Live Rate States
-  bool _isRefreshingRate = false;
-  double _goldRate = 9820.0;
-  double _silverRate = 118.0;
+  static const double _silverRate = 118.0;
+  double _liveGoldRate = 0.0;
 
   // Results States
   bool _showResults = false;
@@ -43,22 +47,10 @@ class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
     super.dispose();
   }
 
-  double get _currentRate => _selectedMetal == 'Gold' ? _goldRate : _silverRate;
+  double get _currentRate => _selectedMetal == 'Gold' ? _liveGoldRate : _silverRate;
 
-  Future<void> _refreshRate() async {
-    setState(() => _isRefreshingRate = true);
-    // Simulate API fetch delay
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() {
-      // Slightly randomize to simulate live market fluctuations
-      if (_selectedMetal == 'Gold') {
-        _goldRate = 9820.0 + (DateTime.now().second % 10);
-      } else {
-        _silverRate = 118.0 + (DateTime.now().second % 3);
-      }
-      _isRefreshingRate = false;
-    });
-
+  void _refreshRate() {
+    ref.invalidate(goldRateProvider);
     if (_showResults) _performCalculation();
   }
 
@@ -133,6 +125,9 @@ class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
 
   @override
   Widget build(BuildContext context) {
+    final goldRateAsync = ref.watch(goldRateProvider);
+    final isRefreshingRate = goldRateAsync.isLoading;
+    _liveGoldRate = goldRateAsync.valueOrNull?.rate24k ?? 0.0;
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -146,7 +141,8 @@ class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
         iconTheme: const IconThemeData(color: JROSColors.ink),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context), vertical: 24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -293,25 +289,26 @@ class _WeightCalculatorScreenState extends State<WeightCalculatorScreen>
                               ),
                             ],
                           ),
-                          GestureDetector(
-                            onTap: _isRefreshingRate ? null : _refreshRate,
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: JROSColors.paper,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: JROSColors.line),
+                          Material(
+                            color: JROSColors.paper,
+                            shape: const CircleBorder(
+                                side: BorderSide(color: JROSColors.line)),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: isRefreshingRate ? null : _refreshRate,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: isRefreshingRate
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: JROSColors.gold),
+                                      )
+                                    : const Icon(Icons.sync_rounded,
+                                        size: 18, color: JROSColors.ink),
                               ),
-                              child: _isRefreshingRate
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: JROSColors.gold),
-                                    )
-                                  : const Icon(Icons.sync_rounded,
-                                      size: 18, color: JROSColors.ink),
                             ),
                           ),
                         ],

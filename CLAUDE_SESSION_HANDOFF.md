@@ -9,7 +9,7 @@ This file exists so a **new chat window** can resume this work with full context
 ## 1. What this project is
 
 - `lib/` — a Flutter app for "JROS", a jewellery/gold-savings-scheme business app (calculators, schemes, digital passbook, payments, shop/catalogue, profile, auth).
-- `backend/` — a separately-built FastAPI backend (also branded JROS / "DFX Solution Enterprise SaaS API") that was originally built for a **Next.js frontend that does not exist in this repo**. It is **not currently integrated** with the Flutter app. See section 5.
+- The app is integrated with the real DFX Solution backend (a separate repository), not the `backend/` folder described in section 4 below — that folder was a duplicate, development-only copy and has been removed from this repo.
 
 ---
 
@@ -73,28 +73,11 @@ Delivered: full project audit (imports, dead code, duplicate logic, circular imp
 
 ---
 
-## 4. `backend/` folder — analyzed, read-only, NOT integrated with Flutter app
+## 4. `backend/` folder — removed (was a duplicate, development-only copy)
 
-User added this folder mid-session and asked for a full read-only analysis ("tell me everything about the folder"). No files were modified.
+This repo previously carried a `backend/` folder: a standalone FastAPI backend (also branded JROS / "DFX Solution Enterprise SaaS API"), architecturally independent from `lib/` and originally built for a Next.js frontend that doesn't exist in this repo. It was never integrated with the Flutter app.
 
-### What it is
-A fully-built FastAPI backend, also for a "JROS"/DFX Solution gold-savings-scheme business domain, but **architecturally independent from `lib/`**:
-
-- **Stack**: FastAPI, SQLAlchemy 2.0 async, Alembic, Pydantic v2, JWT auth (access + rotating refresh tokens), RBAC, multi-tenant SaaS design (`tenant_id` isolation), Supabase Postgres (falls back to local SQLite `jros_dev.db` / local disk storage when unset), pytest test suite.
-- **Entry point**: `backend/app/main.py` — FastAPI app w/ lifespan DB check, CORS, security headers middleware, custom exception handlers (`JROSException`, validation errors, global fallback), routers mounted under `/api/v1`, `/docs` + `/redoc`, `/media` static mount for local file uploads.
-- **Config**: `backend/app/core/config.py` — `Settings` (pydantic-settings), reads `.env` (only `.env.example` present in this repo copy, so no live secrets committed here). Notable: `ALLOWED_ORIGINS` defaults to `localhost:3000`/`8000` (Next.js-style dev ports), `FRONTEND_URL` defaults to `http://localhost:3000` — confirms it targets a Next.js frontend.
-- **API modules** (`backend/app/api/v1/router.py`): health, auth, customer, goldrate, scheme, enrollment, passbook, payment, report, audit, superadmin, catalogue (Catalogue Studio / Module 20 — design/PDF/QR generation via `reportlab`, `qrcode`, `opencv-python-headless`, `Pillow`).
-- **Models** (`backend/app/models/__init__.py`): `Tenant`, `Subscription`, `Role`/`Permission`/`RolePermission`, `User`, `RefreshToken`, `PasswordResetToken`, `EmailVerificationToken`, `KYCRecord`, `UserAddress`, `Branch`, `AuditLog`, `GoldRate`, `Scheme`, `SchemeEnrollment`, `PassbookEntry`, `Payment`, `Product`/`ProductImage`/`CatalogueDesign`.
-- **Dev history**: `backend/SESSION_HANDOFF.md` (1,190 lines) — its own separate dev handoff log for backend-only work (modules built, test credentials, known bugs fixed, known gaps). This is a **different document for a different purpose** than this file — don't conflate them.
-- **Stray artifact**: `backend/.eslintrc.json` contains `{"extends": "next/core-web-vitals"}` — leftover from a monorepo that used to include the Next.js frontend, now absent from this repo.
-- **Referenced but missing**: a `docs/` folder mentioned in the handoff doc isn't present here.
-
-### Open decision for the user (not yet answered)
-Whether to:
-(a) investigate API-shape integration feasibility between this backend and the Flutter app's screens, or
-(b) leave the backend archived/unused for now.
-
-**No action has been taken on this — awaiting user direction.**
+The real DFX Solution backend that this Flutter app talks to lives in its own separate repository. `backend/` here was purely a leftover development copy and has been deleted to prepare this repo for its own standalone GitHub repository — it carried no code, imports, scripts, or launch configs that the Flutter app depended on.
 
 ---
 

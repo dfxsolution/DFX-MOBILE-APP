@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/gold_rate_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 import 'savings_calculator_screen.dart';
 import 'weight_calculator_screen.dart';
@@ -10,43 +14,20 @@ import 'balance_calculator_screen.dart';
 // ============================================================================
 // CALCULATOR DASHBOARD
 // ============================================================================
-class CalculatorScreen extends StatefulWidget {
+// Gold rate is live via goldRateProvider (GET /customer/gold-rate). Silver
+// has no backend rate field, so the Silver card stays a static placeholder —
+// out of scope for the gold-rate task.
+class CalculatorScreen extends ConsumerStatefulWidget {
   const CalculatorScreen({super.key});
 
   @override
-  State<CalculatorScreen> createState() => _CalculatorScreenState();
+  ConsumerState<CalculatorScreen> createState() => _CalculatorScreenState();
 }
 
-class _CalculatorScreenState extends State<CalculatorScreen> {
-  // Simulating state for future API integration
-  bool _isRefreshing = false;
-  final String _goldRate = '₹9,820';
-  final String _silverRate = '₹118';
-  String _lastUpdated = 'Today, 10:30 AM';
-
-  // Future API refresh method
+class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
   Future<void> _refreshMarketRates() async {
-    setState(() => _isRefreshing = true);
-
-    // Simulate network delay
-    await Future.delayed(const Duration(seconds: 2));
-
-    setState(() {
-      // In the future, parse actual API response here
-      _lastUpdated = 'Just synced';
-      _isRefreshing = false;
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Market rates updated successfully!',
-              style: TextStyle(color: Colors.white)),
-          backgroundColor: JROSColors.success,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+    ref.invalidate(goldRateProvider);
+    await ref.read(goldRateProvider.future);
   }
 
   @override
@@ -65,7 +46,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         onRefresh: _refreshMarketRates,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+          padding: EdgeInsets.symmetric(
+              horizontal: DFXResponsive.horizontalPadding(context),
+              vertical: DFXSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -190,6 +173,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   // WIDGET: LIVE MARKET CARD
   // ==========================================================================
   Widget _buildLiveMarketCard() {
+    final goldRateAsync = ref.watch(goldRateProvider);
+    final isRefreshing = goldRateAsync.isLoading;
+    final goldRate = goldRateAsync.valueOrNull;
+    final goldRateText =
+        goldRate != null ? '₹${goldRate.rate24k.toStringAsFixed(0)}' : '—';
+    final lastUpdated = goldRate != null ? goldRate.effectiveDate : 'Not set';
+
     return Container(
       decoration: BoxDecoration(
         color: JROSColors.paper,
@@ -231,23 +221,31 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                             color: JROSColors.ink)),
                   ],
                 ),
-                GestureDetector(
-                  onTap: _isRefreshing ? null : _refreshMarketRates,
-                  child: Row(
-                    children: [
-                      Text('Last updated: $_lastUpdated',
-                          style: const TextStyle(
-                              color: Colors.grey, fontSize: 10)),
-                      const SizedBox(width: 6),
-                      _isRefreshing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: JROSColors.gold))
-                          : const Icon(Icons.refresh_rounded,
-                              size: 16, color: JROSColors.gold),
-                    ],
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: isRefreshing ? null : _refreshMarketRates,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      child: Row(
+                        children: [
+                          Text('Effective: $lastUpdated',
+                              style:
+                                  const TextStyle(color: Colors.grey, fontSize: 10)),
+                          const SizedBox(width: 6),
+                          isRefreshing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: JROSColors.gold))
+                              : const Icon(Icons.refresh_rounded,
+                                  size: 16, color: JROSColors.gold),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -267,7 +265,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           style: TextStyle(
                               color: JROSColors.inkSoft, fontSize: 12)),
                       const SizedBox(height: 4),
-                      Text('$_goldRate /g',
+                      Text('$goldRateText /g',
                           style: const TextStyle(
                               color: JROSColors.ink,
                               fontWeight: FontWeight.bold,
@@ -290,8 +288,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                             style: TextStyle(
                                 color: JROSColors.inkSoft, fontSize: 12)),
                         const SizedBox(height: 4),
-                        Text('$_silverRate /g',
-                            style: const TextStyle(
+                        const Text('₹118 /g',
+                            style: TextStyle(
                                 color: JROSColors.ink,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 22)),

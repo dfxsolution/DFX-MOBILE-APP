@@ -1,30 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'theme/jros_colors.dart';
+import 'theme/dfx_theme.dart';
 import 'screens/auth/splash_screen.dart';
 
 void main() {
-  runApp(const JROSApp());
+  // ProviderScope is the root of the app's state graph (networking, auth,
+  // and every future feature provider resolve through it).
+  runApp(const ProviderScope(child: DFXApp()));
 }
 
-class JROSApp extends StatelessWidget {
-  const JROSApp({super.key});
+class DFXApp extends StatelessWidget {
+  const DFXApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'JROS Mobile',
+      title: 'DFX Solution',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: JROSColors.cream,
-        textTheme: GoogleFonts.montserratTextTheme(Theme.of(context).textTheme),
-        primaryColor: JROSColors.gold,
-        colorScheme: ColorScheme.fromSwatch().copyWith(
-          primary: JROSColors.gold,
-          secondary: JROSColors.ink,
-        ),
-      ),
+      theme: DFXTheme.light(),
       home: const SplashScreen(),
     );
   }

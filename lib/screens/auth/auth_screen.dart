@@ -1,24 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../theme/jros_colors.dart';
-import 'otp_screen.dart';
+import '../dashboard/main_navigation.dart';
 
 // ============================================================================
 // 4. AUTH SCREEN
 // ============================================================================
-class AuthScreen extends StatefulWidget {
+class AuthScreen extends ConsumerStatefulWidget {
   final bool initialIsLogin;
   const AuthScreen({super.key, required this.initialIsLogin});
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends ConsumerState<AuthScreen> {
   late bool isLogin;
-  bool isLoading = false;
   String selectedCountryCode = '+91';
 
   bool _obscurePassword = true;
@@ -26,32 +27,46 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isTermsAgreed = false;
 
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _phoneController =
-      TextEditingController(text: "9876543210");
+  final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
 
-  final List<String> _jewelleryProviders = [
-    'Gold Palace Jewellers',
-    'Malabar Gold & Diamonds',
-    'Joyalukkas',
-    'Kalyan Jewellers',
-    'Tanishq',
-    'Bhima Jewellers',
-    'GRT Jewellers',
-    'Senco Gold & Diamonds',
-    'Lalithaa Jewellery',
-    'Kirtilals',
-  ];
-  String? _selectedProvider;
+  // Store list comes from GET /tenants/public — the signup payload requires a
+  // real tenant_id, so this dropdown can no longer be a hardcoded name list.
+  List<TenantOption> _tenants = const [];
+  TenantOption? _selectedTenant;
+  bool _tenantsLoading = true;
+  String? _tenantsError;
 
   @override
   void initState() {
     super.initState();
     isLogin = widget.initialIsLogin;
-    _selectedProvider = _jewelleryProviders[0];
+    _loadTenants();
+  }
+
+  Future<void> _loadTenants() async {
+    setState(() {
+      _tenantsLoading = true;
+      _tenantsError = null;
+    });
+    try {
+      final tenants = await ref.read(authProvider.notifier).loadTenants();
+      if (!mounted) return;
+      setState(() {
+        _tenants = tenants;
+        _selectedTenant = tenants.isNotEmpty ? tenants.first : null;
+        _tenantsLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _tenantsLoading = false;
+        _tenantsError = 'Could not load stores. Tap to retry.';
+      });
+    }
   }
 
   @override
@@ -89,99 +104,123 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   bool _isValidEmail(String email) {
-    final rawEmail = email.trim();
-    if (RegExp(r'[A-Z]').hasMatch(rawEmail)) return false;
-
+    // Standard address check. Deliberately provider-agnostic: the backend
+    // accepts any valid address, so restricting to one domain here would
+    // reject sign-ups the server would have allowed.
+    final rawEmail = email.trim().toLowerCase();
     final emailRegex = RegExp(
       r'^[a-z0-9.!#$%&'
       r"'"
       r'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$',
     );
-    if (!emailRegex.hasMatch(rawEmail)) return false;
-
-    final parts = rawEmail.split('@');
-    if (parts.length != 2) return false;
-
-    return parts[1] == 'gmail.com';
+    return emailRegex.hasMatch(rawEmail);
   }
 
   void _handleContinue() async {
     final phone = _phoneController.text.trim();
+    final pwd = _passwordController.text;
 
     if (phone.length != 10) {
       _showError('enter a valid number');
       return;
     }
 
-    String userName = isLogin ? 'User' : _nameController.text.trim();
-
-    if (!isLogin) {
-      if (userName.length < 3) {
-        _showError('Full Name must be at least 3 characters long.');
+    if (isLogin) {
+      if (pwd.isEmpty) {
+        _showError('Please enter your password.');
         return;
       }
-
-      final email = _emailController.text.trim();
-      if (email.isNotEmpty && !_isValidEmail(email)) {
-        _showError('enter a valid email address');
-        return;
-      }
-
-      final pwd = _passwordController.text;
-      if (pwd.length < 8) {
-        _showError('Password must be at least 8 characters long.');
-        return;
-      }
-      if (!RegExp(r'[A-Z]').hasMatch(pwd)) {
-        _showError('Password must contain at least one uppercase letter.');
-        return;
-      }
-      if (!RegExp(r'[a-z]').hasMatch(pwd)) {
-        _showError('Password must contain at least one lowercase letter.');
-        return;
-      }
-      if (!RegExp(r'[0-9]').hasMatch(pwd)) {
-        _showError('Password must contain at least one number.');
-        return;
-      }
-      if (!RegExp(r'[!@#\$&*~]').hasMatch(pwd)) {
-        _showError('Password must contain at least one special character.');
-        return;
-      }
-
-      if (pwd != _confirmPasswordController.text) {
-        _showError('Passwords do not match.');
-        return;
-      }
-
-      if (!_isTermsAgreed) {
-        _showError('Please agree to the Terms of Service and Privacy Policy.');
-        return;
-      }
+      // The backend's `username` accepts an email or a phone number; this form
+      // collects the phone.
+      final ok = await ref
+          .read(authProvider.notifier)
+          .login(username: phone, password: pwd);
+      _afterAuth(ok);
+      return;
     }
 
-    final user = UserModel(
-      name: userName,
-      mobileNumber: phone,
-      email: _emailController.text.trim(),
-      jewelleryProvider: _selectedProvider ?? 'Gold Palace Jewellers',
+    final userName = _nameController.text.trim();
+    if (userName.length < 3) {
+      _showError('Full Name must be at least 3 characters long.');
+      return;
+    }
+
+    final email = _emailController.text.trim();
+    if (email.isNotEmpty && !_isValidEmail(email)) {
+      _showError('enter a valid email address');
+      return;
+    }
+
+    if (pwd.length < 8) {
+      _showError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(pwd)) {
+      _showError('Password must contain at least one uppercase letter.');
+      return;
+    }
+    if (!RegExp(r'[a-z]').hasMatch(pwd)) {
+      _showError('Password must contain at least one lowercase letter.');
+      return;
+    }
+    if (!RegExp(r'[0-9]').hasMatch(pwd)) {
+      _showError('Password must contain at least one number.');
+      return;
+    }
+    if (!RegExp(r'[!@#\$&*~]').hasMatch(pwd)) {
+      _showError('Password must contain at least one special character.');
+      return;
+    }
+
+    if (pwd != _confirmPasswordController.text) {
+      _showError('Passwords do not match.');
+      return;
+    }
+
+    if (!_isTermsAgreed) {
+      _showError('Please agree to the Terms of Service and Privacy Policy.');
+      return;
+    }
+
+    final tenant = _selectedTenant;
+    if (tenant == null) {
+      _showError('Please select your jewellery store.');
+      return;
+    }
+
+    final ok = await ref.read(authProvider.notifier).signupAndLogin(
+          name: userName,
+          password: pwd,
+          tenantId: tenant.id,
+          tenantName: tenant.name,
+          email: email.isEmpty ? null : email,
+          phone: phone,
+        );
+    _afterAuth(ok);
+  }
+
+  /// Routes into the app on success, or surfaces the server's message on
+  /// failure (duplicate phone/email, wrong password, unreachable host, ...).
+  void _afterAuth(bool ok) {
+    if (!mounted) return;
+
+    if (!ok) {
+      final message = ref.read(authProvider).errorMessage;
+      if (message != null) _showError(message);
+      ref.read(authProvider.notifier).clearError();
+      return;
+    }
+
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MainCustomerNavigation(user: user),
+      ),
+      (route) => false,
     );
-
-    setState(() => isLoading = true);
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() => isLoading = false);
-
-    if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => OtpVerificationScreen(
-            user: user,
-            isCreatingAccount: !isLogin,
-          ),
-        ),
-      );
-    }
   }
 
   void _showError(String message) {
@@ -197,6 +236,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final pwdStrength = _calculatePasswordStrength(_passwordController.text);
+    final isLoading = ref.watch(authProvider).isSubmitting;
 
     return Scaffold(
       backgroundColor: JROSColors.paper,
@@ -206,18 +246,18 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: JROSColors.cream,
-                    border: Border.all(color: JROSColors.line),
+              Material(
+                color: JROSColors.cream,
+                shape: const CircleBorder(side: BorderSide(color: JROSColors.line)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.pop(context),
+                  child: const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.arrow_back,
+                        color: JROSColors.ink, size: 18),
                   ),
-                  child: const Icon(Icons.arrow_back,
-                      color: JROSColors.ink, size: 18),
                 ),
               ),
               const SizedBox(height: 16),
@@ -230,7 +270,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
               const Text(
-                'JROS',
+                'DFX Solution',
                 style: TextStyle(
                   color: JROSColors.ink,
                   fontSize: 38,
@@ -251,31 +291,7 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(height: 20),
               if (!isLogin) ...[
                 _buildLabel('Select Jewellery Provider'),
-                _buildTextFieldContainer(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _selectedProvider,
-                      style:
-                          const TextStyle(color: JROSColors.ink, fontSize: 15),
-                      icon: const Icon(Icons.arrow_drop_down,
-                          color: JROSColors.inkSoft),
-                      items: _jewelleryProviders.map((String provider) {
-                        return DropdownMenuItem<String>(
-                          value: provider,
-                          child: Text(provider),
-                        );
-                      }).toList(),
-                      onChanged: (String? newValue) {
-                        if (newValue != null) {
-                          setState(() {
-                            _selectedProvider = newValue;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ),
+                _buildTenantDropdown(),
                 const SizedBox(height: 12),
                 _buildLabel('Full Name'),
                 _buildTextFieldContainer(
@@ -424,6 +440,35 @@ class _AuthScreenState extends State<AuthScreen> {
               ] else ...[
                 _buildLabel('Mobile Number'),
                 _buildMobileInputRow(),
+                const SizedBox(height: 12),
+                _buildLabel('Password'),
+                _buildTextFieldContainer(
+                  child: TextField(
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    style: const TextStyle(color: JROSColors.ink, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: '••••••••',
+                      hintStyle:
+                          const TextStyle(color: Colors.grey, fontSize: 14),
+                      border: InputBorder.none,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          color: JROSColors.inkSoft,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
               ],
               SizedBox(
@@ -502,22 +547,27 @@ class _AuthScreenState extends State<AuthScreen> {
               Row(
                 children: [
                   Expanded(child: Container(height: 1, color: JROSColors.line)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: GestureDetector(
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         setState(() {
                           isLogin = !isLogin;
                         });
                       },
-                      child: Text(
-                        isLogin
-                            ? 'Create an Account instead'
-                            : 'Already have an account? Log In',
-                        style: const TextStyle(
-                          color: JROSColors.gold,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12.0, vertical: 6.0),
+                        child: Text(
+                          isLogin
+                              ? 'Create an Account instead'
+                              : 'Already have an account? Log In',
+                          style: const TextStyle(
+                            color: JROSColors.gold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -564,6 +614,89 @@ class _AuthScreenState extends State<AuthScreen> {
         border: Border.all(color: JROSColors.line, width: 1.5),
       ),
       child: child,
+    );
+  }
+
+  /// Store picker backed by GET /tenants/public, with inline loading and a
+  /// tappable retry so a cold backend doesn't dead-end the signup form.
+  Widget _buildTenantDropdown() {
+    if (_tenantsLoading) {
+      return _buildTextFieldContainer(
+        child: const SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              SizedBox(
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: JROSColors.gold,
+                ),
+              ),
+              SizedBox(width: 12),
+              Text(
+                'Loading stores…',
+                style: TextStyle(color: JROSColors.inkSoft, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_tenantsError != null) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _loadTenants,
+          child: _buildTextFieldContainer(
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  const Icon(Icons.refresh, size: 18, color: JROSColors.danger),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _tenantsError!,
+                      style: const TextStyle(
+                          color: JROSColors.danger, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildTextFieldContainer(
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<TenantOption>(
+          isExpanded: true,
+          value: _selectedTenant,
+          hint: const Text(
+            'No stores available',
+            style: TextStyle(color: Colors.grey, fontSize: 14),
+          ),
+          style: const TextStyle(color: JROSColors.ink, fontSize: 15),
+          icon: const Icon(Icons.arrow_drop_down, color: JROSColors.inkSoft),
+          items: _tenants.map((tenant) {
+            return DropdownMenuItem<TenantOption>(
+              value: tenant,
+              child: Text(tenant.name, overflow: TextOverflow.ellipsis),
+            );
+          }).toList(),
+          onChanged: (TenantOption? newValue) {
+            if (newValue != null) {
+              setState(() => _selectedTenant = newValue);
+            }
+          },
+        ),
+      ),
     );
   }
 

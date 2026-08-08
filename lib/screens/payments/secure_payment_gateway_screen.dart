@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../data/notification_store.dart';
 import '../../data/passbook_store.dart';
 import '../../data/payment_store.dart';
 import '../../data/scheme_store.dart';
@@ -95,10 +94,6 @@ class _SecurePaymentGatewayScreenState
         'type': 'Payments'
       });
 
-      // 6. Trigger a Notification
-      NotificationStore.notifications.insert(0,
-          'Payment of ${widget.amount} successful for ${widget.schemeName}. 1.018 g gold added to your savings.');
-      NotificationStore.unreadCount += 1;
     } else {
       // Add to failed payments
       PaymentStore.failedPayments.insert(0, {
@@ -110,10 +105,6 @@ class _SecurePaymentGatewayScreenState
             'Simulated Failure (Insufficient Funds or Server Error).',
       });
 
-      // Trigger a failure notification
-      NotificationStore.notifications.insert(0,
-          'Your payment of ${widget.amount} for ${widget.schemeName} has failed. Please try again.');
-      NotificationStore.unreadCount += 1;
     }
 
     if (!mounted) return;

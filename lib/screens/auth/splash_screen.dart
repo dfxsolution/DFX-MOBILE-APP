@@ -1,26 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../theme/jros_colors.dart';
+import '../dashboard/main_navigation.dart';
 import 'welcome_screen.dart';
 
 // ============================================================================
 // 1. SPLASH SCREEN
 // ============================================================================
-class SplashScreen extends StatefulWidget {
+// Doubles as the session gate: while the progress bar animates, a stored
+// session (if any) is validated against /users/me. An already-signed-in user
+// goes straight to the app; everyone else continues to onboarding.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _progressController;
   late Animation<double> _progressAnimation;
 
+  /// Session restore runs in parallel with the animation so the splash never
+  /// takes longer than it already did.
+  late Future<void> _restore;
+  bool _navigated = false;
+
   @override
   void initState() {
     super.initState();
+
+    _restore = ref.read(authProvider.notifier).restoreSession();
 
     _progressController = AnimationController(
       vsync: this,
@@ -34,18 +47,32 @@ class _SplashScreenState extends State<SplashScreen>
           })
           ..addStatusListener((status) {
             if (status == AnimationStatus.completed) {
-              if (mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const WelcomeScreen(),
-                  ),
-                );
-              }
+              _continue();
             }
           });
 
     _progressController.forward();
+  }
+
+  Future<void> _continue() async {
+    if (_navigated) return;
+    _navigated = true;
+
+    await _restore;
+    if (!mounted) return;
+
+    final auth = ref.read(authProvider);
+    final isSignedIn =
+        auth.status == AuthStatus.authenticated && auth.user != null;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => isSignedIn
+            ? MainCustomerNavigation(user: auth.user!)
+            : const WelcomeScreen(),
+      ),
+    );
   }
 
   @override
@@ -72,7 +99,7 @@ class _SplashScreenState extends State<SplashScreen>
                 const Text('👑', style: TextStyle(fontSize: 42)),
                 const SizedBox(height: 4),
                 const Text(
-                  'JROS',
+                  'DFX Solution',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: JROSColors.goldLight,

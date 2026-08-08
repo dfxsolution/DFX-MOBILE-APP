@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 import 'raise_ticket_screen.dart';
 import 'my_tickets_screen.dart';
@@ -20,7 +22,9 @@ class SupportScreen extends StatelessWidget {
         elevation: 0.5,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         children: [
           Card(
             color: JROSColors.paper,
@@ -34,7 +38,8 @@ class SupportScreen extends StatelessWidget {
                   title: const Text('Raise Ticket',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('🎫'),
+                  leading: const Icon(Icons.confirmation_number_outlined,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -50,7 +55,8 @@ class SupportScreen extends StatelessWidget {
                   title: const Text('My Tickets',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('📋'),
+                  leading: const Icon(Icons.list_alt_outlined,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -66,7 +72,8 @@ class SupportScreen extends StatelessWidget {
                   title: const Text('FAQs',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('❓'),
+                  leading: const Icon(Icons.help_outline_rounded,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -105,7 +112,8 @@ class SupportScreen extends StatelessWidget {
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   subtitle: const Text('+91 1800 123 4567',
                       style: TextStyle(fontSize: 12)),
-                  leading: const Text('📞', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.call_outlined,
+                      color: JROSColors.gold, size: 22),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Opening dialer...')));
@@ -118,7 +126,8 @@ class SupportScreen extends StatelessWidget {
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   subtitle: const Text('+91 98765 43210',
                       style: TextStyle(fontSize: 12)),
-                  leading: const Text('💬', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.chat_bubble_outline_rounded,
+                      color: JROSColors.gold, size: 22),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Opening WhatsApp...')));
@@ -131,7 +140,8 @@ class SupportScreen extends StatelessWidget {
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   subtitle: const Text('support@goldpalace.com',
                       style: TextStyle(fontSize: 12)),
-                  leading: const Text('✉️', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.email_outlined,
+                      color: JROSColors.gold, size: 22),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                         content: Text('Opening email client...')));
@@ -144,7 +154,8 @@ class SupportScreen extends StatelessWidget {
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   subtitle: Text('Mon - Sat, 10:00 AM - 8:00 PM',
                       style: TextStyle(fontSize: 12)),
-                  leading: Text('🕒', style: TextStyle(fontSize: 18)),
+                  leading: Icon(Icons.schedule_rounded,
+                      color: JROSColors.gold, size: 22),
                 ),
               ],
             ),

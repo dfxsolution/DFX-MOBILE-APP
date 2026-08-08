@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 import 'change_language_screen.dart';
 import 'change_password_screen.dart';
@@ -21,7 +23,9 @@ class SettingsScreen extends StatelessWidget {
         elevation: 0.5,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         children: [
           Card(
             color: JROSColors.paper,
@@ -35,7 +39,8 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Change Language',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('🌐'),
+                  leading: const Icon(Icons.language_rounded,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -51,7 +56,8 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Change Password',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('🔒'),
+                  leading: const Icon(Icons.lock_outline_rounded,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -67,7 +73,8 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Privacy Policy',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('🛡️', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.privacy_tip_outlined,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -79,7 +86,8 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Terms & Conditions',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('📜', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.description_outlined,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -91,7 +99,8 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('About App',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: const Text('ℹ️', style: TextStyle(fontSize: 18)),
+                  leading: const Icon(Icons.info_outline_rounded,
+                      color: JROSColors.gold, size: 22),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -103,7 +112,8 @@ class SettingsScreen extends StatelessWidget {
                   title: Text('App Version',
                       style:
                           TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  leading: Text('📱', style: TextStyle(fontSize: 18)),
+                  leading: Icon(Icons.smartphone_rounded,
+                      color: JROSColors.gold, size: 22),
                   trailing: Text('v1.0.0',
                       style: TextStyle(
                           color: JROSColors.inkSoft,

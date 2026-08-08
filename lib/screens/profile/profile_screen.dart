@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/user_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../theme/dfx_responsive.dart';
+import '../../theme/dfx_spacing.dart';
 import '../../theme/jros_colors.dart';
 import '../auth/welcome_screen.dart';
 import '../schemes/digital_passbook_screen.dart';
@@ -11,12 +15,47 @@ import 'kyc_screen.dart';
 import 'support_screen.dart';
 import 'settings_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class _ProfileMenuIcon extends StatelessWidget {
+  final IconData icon;
+  const _ProfileMenuIcon({required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: JROSColors.goldDim,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icon, size: 17, color: JROSColors.gold),
+    );
+  }
+}
+
+class ProfileScreen extends ConsumerStatefulWidget {
   final UserModel user;
   const ProfileScreen({super.key, required this.user});
 
   @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Backfills tenant name / kyc_status / member_since, which /users/me
+    // (used at login) doesn't return but /customer/profile does.
+    Future.microtask(() => ref.read(authProvider.notifier).refreshProfile());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Falls back to the widget-supplied user for the first frame, before the
+    // refresh above resolves — avoids a blank/placeholder flash.
+    final user = ref.watch(currentUserProvider) ?? widget.user;
+
     return Scaffold(
       backgroundColor: JROSColors.cream,
       appBar: AppBar(
@@ -27,7 +66,9 @@ class ProfileScreen extends StatelessWidget {
         elevation: 0.5,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(
+            horizontal: DFXResponsive.horizontalPadding(context),
+            vertical: DFXSpacing.md),
         children: [
           Center(
             child: Column(
@@ -52,26 +93,47 @@ class ProfileScreen extends StatelessWidget {
                       color: JROSColors.ink),
                 ),
                 const SizedBox(height: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: JROSColors.successBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.verified, color: JROSColors.success, size: 14),
-                      SizedBox(width: 4),
-                      Text('Verified Customer',
+                Builder(builder: (context) {
+                  // Reflects the real KYC state from GET /customer/profile —
+                  // "Verified" is server-approved, anything else (Pending,
+                  // Rejected) shows honestly rather than always claiming
+                  // verified.
+                  final isVerified = user.kycStatus == 'Verified';
+                  final badgeColor =
+                      isVerified ? JROSColors.success : JROSColors.warning;
+                  final badgeBg = isVerified
+                      ? JROSColors.successBg
+                      : JROSColors.warning.withValues(alpha: 0.12);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                            isVerified
+                                ? Icons.verified
+                                : Icons.hourglass_top_rounded,
+                            color: badgeColor,
+                            size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          isVerified
+                              ? 'Verified Customer'
+                              : '${user.kycStatus} KYC',
                           style: TextStyle(
-                              color: JROSColors.success,
+                              color: badgeColor,
                               fontSize: 11,
-                              fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
                 const SizedBox(height: 16),
                 Container(
                   padding:
@@ -84,14 +146,17 @@ class ProfileScreen extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Column(
+                      Column(
                         children: [
-                          Text('Customer ID',
+                          const Text('Customer ID',
                               style:
                                   TextStyle(color: Colors.grey, fontSize: 11)),
-                          SizedBox(height: 2),
-                          Text('CUS-000245',
-                              style: TextStyle(
+                          const SizedBox(height: 2),
+                          Text(
+                              user.id.isEmpty
+                                  ? '—'
+                                  : user.id.toUpperCase(),
+                              style: const TextStyle(
                                   color: JROSColors.ink,
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold)),
@@ -119,31 +184,44 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(user.jewelleryProvider,
+                Text(
+                    user.jewelleryProvider.isEmpty
+                        ? 'Loading store…'
+                        : user.jewelleryProvider,
                     style: const TextStyle(
                         color: JROSColors.ink,
                         fontSize: 14,
                         fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                const Text('Member since Aug 2024',
-                    style: TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(
+                    user.memberSince.isEmpty
+                        ? ''
+                        : 'Member since ${user.memberSince}',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
               ],
             ),
           ),
           const SizedBox(height: 24),
-          Card(
-            color: JROSColors.paper,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: JROSColors.line)),
+          Container(
+            decoration: BoxDecoration(
+              color: JROSColors.paper,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: JROSColors.line),
+              boxShadow: [
+                BoxShadow(
+                    color: JROSColors.ink.withValues(alpha: 0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3)),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 ListTile(
                   title: const Text('Profile Details',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('👤', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.person_outline_rounded),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -160,7 +238,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('KYC Verification',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('🆔', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.badge_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -176,7 +254,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('Digital Passbook',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('📒', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.menu_book_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -192,7 +270,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('Payments',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('💳', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.credit_card_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -208,7 +286,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('Receipts',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('📄', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.receipt_long_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -224,7 +302,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('Support',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('🎧', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.headset_mic_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -240,7 +318,7 @@ class ProfileScreen extends StatelessWidget {
                   title: const Text('Settings',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  leading: const Text('⚙️', style: TextStyle(fontSize: 18)),
+                  leading: const _ProfileMenuIcon(icon: Icons.settings_outlined),
                   trailing: const Icon(Icons.chevron_right, size: 20),
                   onTap: () {
                     Navigator.push(
@@ -296,11 +374,18 @@ class ProfileScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      onPressed: () => Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) => const WelcomeScreen()),
-                          (route) => false),
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        // Revokes the refresh token server-side and clears
+                        // local secure storage; never throws (failures are
+                        // swallowed in the repository so logout always
+                        // succeeds locally even if offline).
+                        await ref.read(authProvider.notifier).logout();
+                        navigator.pushAndRemoveUntil(
+                            MaterialPageRoute(
+                                builder: (context) => const WelcomeScreen()),
+                            (route) => false);
+                      },
                       child: const Text('Logout',
                           style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
