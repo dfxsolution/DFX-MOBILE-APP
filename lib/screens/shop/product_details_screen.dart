@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../models/catalogue_api_models.dart';
@@ -161,8 +162,8 @@ class _ProductDetailsHeroScreenState
             IconButton(
               icon: const Icon(Icons.share_outlined),
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Opening share options...')),
+                Share.share(
+                  '${product.name} — ${formatCataloguePrice(product.price)}',
                 );
               },
             ),

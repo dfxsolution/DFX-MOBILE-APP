@@ -98,6 +98,18 @@ class _SavingsCalculatorScreenState extends ConsumerState<SavingsCalculatorScree
       return;
     }
 
+    if (_currentRate <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$_selectedMetal rate is currently unavailable.',
+              style: const TextStyle(color: Colors.white)),
+          backgroundColor: JROSColors.danger,
+        ),
+      );
+      setState(() => _showResults = false);
+      return;
+    }
+
     // Hide keyboard
     FocusScope.of(context).unfocus();
 
