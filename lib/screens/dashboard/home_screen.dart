@@ -135,7 +135,8 @@ class CustomerHomeScreen extends ConsumerWidget {
                       right: -2,
                       top: -2,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 3, vertical: 3),
                         decoration: const BoxDecoration(
                           color: JROSColors.danger,
                           shape: BoxShape.circle,
@@ -157,82 +158,84 @@ class CustomerHomeScreen extends ConsumerWidget {
                 ],
               ),
               onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  backgroundColor: JROSColors.cream,
-                  title: const Text('Notifications',
-                      style: TextStyle(
-                          color: JROSColors.ink,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18)),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    height: 300,
-                    child: Consumer(builder: (context, ref, _) {
-                      final notificationsAsync = ref.watch(notificationsProvider);
-                      return notificationsAsync.when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (err, _) => const Center(
-                            child: Text('Could not load notifications',
-                                style: TextStyle(color: JROSColors.inkSoft))),
-                        data: (items) => items.isEmpty
-                            ? const Center(
-                                child: Text('No new notifications',
-                                    style: TextStyle(color: JROSColors.inkSoft)))
-                            : ListView.builder(
-                                itemCount: items.length,
-                                itemBuilder: (context, index) {
-                                  final NotificationModel n = items[index];
-                                  return ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: Icon(Icons.info_outline,
-                                        color: n.isRead
-                                            ? JROSColors.inkSoft
-                                            : JROSColors.gold),
-                                    title: Text(n.title,
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: n.isRead
-                                                ? FontWeight.normal
-                                                : FontWeight.bold,
-                                            color: JROSColors.ink)),
-                                    subtitle: Text(n.message,
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            color: JROSColors.inkSoft)),
-                                    onTap: n.isRead
-                                        ? null
-                                        : () => ref
-                                            .read(notificationActionsProvider
-                                                .notifier)
-                                            .markAsRead(n.id),
-                                  );
-                                },
-                              ),
-                      );
-                    }),
+                showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    backgroundColor: JROSColors.cream,
+                    title: const Text('Notifications',
+                        style: TextStyle(
+                            color: JROSColors.ink,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18)),
+                    content: SizedBox(
+                      width: double.maxFinite,
+                      height: 300,
+                      child: Consumer(builder: (context, ref, _) {
+                        final notificationsAsync =
+                            ref.watch(notificationsProvider);
+                        return notificationsAsync.when(
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (err, _) => const Center(
+                              child: Text('Could not load notifications',
+                                  style: TextStyle(color: JROSColors.inkSoft))),
+                          data: (items) => items.isEmpty
+                              ? const Center(
+                                  child: Text('No new notifications',
+                                      style:
+                                          TextStyle(color: JROSColors.inkSoft)))
+                              : ListView.builder(
+                                  itemCount: items.length,
+                                  itemBuilder: (context, index) {
+                                    final NotificationModel n = items[index];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Icon(Icons.info_outline,
+                                          color: n.isRead
+                                              ? JROSColors.inkSoft
+                                              : JROSColors.gold),
+                                      title: Text(n.title,
+                                          style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: n.isRead
+                                                  ? FontWeight.normal
+                                                  : FontWeight.bold,
+                                              color: JROSColors.ink)),
+                                      subtitle: Text(n.message,
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: JROSColors.inkSoft)),
+                                      onTap: n.isRead
+                                          ? null
+                                          : () => ref
+                                              .read(notificationActionsProvider
+                                                  .notifier)
+                                              .markAsRead(n.id),
+                                    );
+                                  },
+                                ),
+                        );
+                      }),
+                    ),
+                    actions: [
+                      Consumer(builder: (context, ref, _) {
+                        return TextButton(
+                          onPressed: () => ref
+                              .read(notificationActionsProvider.notifier)
+                              .markAllAsRead(),
+                          child: const Text('Mark all read',
+                              style: TextStyle(color: JROSColors.gold)),
+                        );
+                      }),
+                      TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Close',
+                              style: TextStyle(
+                                  color: JROSColors.ink,
+                                  fontWeight: FontWeight.bold)))
+                    ],
                   ),
-                  actions: [
-                    Consumer(builder: (context, ref, _) {
-                      return TextButton(
-                        onPressed: () => ref
-                            .read(notificationActionsProvider.notifier)
-                            .markAllAsRead(),
-                        child: const Text('Mark all read',
-                            style: TextStyle(color: JROSColors.gold)),
-                      );
-                    }),
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Close',
-                            style: TextStyle(
-                                color: JROSColors.ink,
-                                fontWeight: FontWeight.bold)))
-                  ],
-                ),
-              );
+                );
               },
             );
           }),
@@ -341,32 +344,30 @@ class CustomerHomeScreen extends ConsumerWidget {
                             );
                           },
                           child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(Icons.stacked_line_chart_rounded,
-                                    color: JROSColors.gold, size: 13),
-                                SizedBox(width: 5),
-                                Text('Gold Rate (24K)',
-                                    style: TextStyle(
-                                        color: Colors.grey, fontSize: 11)),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(goldRateText,
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            // No backend field for day-over-day change yet —
-                            // see the note above goldRateText.
-                            const Text('▲ +1.25%',
-                                style: TextStyle(
-                                    color: JROSColors.success,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold)),
+                                const Row(
+                                  children: [
+                                    Icon(Icons.stacked_line_chart_rounded,
+                                        color: JROSColors.gold, size: 13),
+                                    SizedBox(width: 5),
+                                    Text('Gold Rate (24K)',
+                                        style: TextStyle(
+                                            color: Colors.grey, fontSize: 11)),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(goldRateText,
+                                    style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold)),
+                                // Day-over-day change removed — no backend field
+                                // exists for it (see the note above goldRateText),
+                                // so the previous "▲ +1.25%" was fabricated on
+                                // every render, not just when the rate itself was
+                                // missing.
                               ],
                             ),
                           ),
@@ -402,35 +403,30 @@ class CustomerHomeScreen extends ConsumerWidget {
                             );
                           },
                           child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(Icons.circle_rounded,
-                                    color: JROSColors.inkSoft, size: 10),
-                                SizedBox(width: 6),
-                                Text('Silver Rate (999)',
-                                    style: TextStyle(
-                                        color: Colors.grey, fontSize: 11)),
+                                const Row(
+                                  children: [
+                                    Icon(Icons.circle_rounded,
+                                        color: JROSColors.inkSoft, size: 10),
+                                    SizedBox(width: 6),
+                                    Text('Silver Rate (999)',
+                                        style: TextStyle(
+                                            color: Colors.grey, fontSize: 11)),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(silverRateText,
+                                    style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold)),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            Text(silverRateText,
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            const Text('▲ +0.80%',
-                                style: TextStyle(
-                                    color: JROSColors.success,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold)),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
                     ),
                   ),
                 ],
@@ -505,7 +501,8 @@ class CustomerHomeScreen extends ConsumerWidget {
                           style: const TextStyle(
                               color: Color(0xFFC9C0DB), fontSize: 11)),
                     const SizedBox(height: 15),
-                    Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                    Container(
+                        height: 1, color: Colors.white.withValues(alpha: 0.08)),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -515,7 +512,9 @@ class CustomerHomeScreen extends ConsumerWidget {
                         Text(
                           dashboard != null
                               ? '${dashboard.activeEnrollmentCount} Active Scheme${dashboard.activeEnrollmentCount == 1 ? '' : 's'}'
-                              : (isDashboardLoading ? 'Loading…' : '— Active Schemes'),
+                              : (isDashboardLoading
+                                  ? 'Loading…'
+                                  : '— Active Schemes'),
                           style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -710,12 +709,14 @@ class _PromotionBannerCard extends ConsumerWidget {
                       width: 16,
                       height: 16,
                       color: Colors.white.withValues(alpha: 0.12),
-                      child: banner.storeLogoUrl != null && banner.storeLogoUrl!.isNotEmpty
+                      child: banner.storeLogoUrl != null &&
+                              banner.storeLogoUrl!.isNotEmpty
                           ? Image.network(
                               banner.storeLogoUrl!,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
-                                  Icon(Icons.storefront_rounded, size: 10, color: fg),
+                                  Icon(Icons.storefront_rounded,
+                                      size: 10, color: fg),
                             )
                           : Icon(Icons.storefront_rounded, size: 10, color: fg),
                     ),
@@ -739,7 +740,9 @@ class _PromotionBannerCard extends ConsumerWidget {
             const SizedBox(height: 3),
             Text(banner.subtitle!,
                 style: TextStyle(
-                    color: JROSColors.goldLight, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    color: JROSColors.goldLight,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600)),
           ],
           if (banner.buttonText != null && banner.buttonText!.isNotEmpty) ...[
             const SizedBox(height: 8),
