@@ -39,22 +39,31 @@ class CatalogueProductImage extends StatelessWidget {
     }
 
     final url = '${Env.mediaBaseUrl}/media/${Uri.encodeFull(path)}';
-    final image = Image.network(
-      url,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return const Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) => placeholder,
+    // BoxFit.contain, not .cover — this renders the actual product photo
+    // (grid card, wishlist card, product detail hero), so it must never
+    // crop the piece regardless of whether the source photo is portrait,
+    // landscape, or square. The surrounding container's own background
+    // fills any letterboxed space.
+    final image = Container(
+      color: JROSColors.paper,
+      alignment: Alignment.center,
+      child: Image.network(
+        url,
+        fit: BoxFit.contain,
+        width: double.infinity,
+        height: double.infinity,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) => placeholder,
+      ),
     );
 
     return borderRadius != null
