@@ -8,16 +8,17 @@
 //   flutter run --dart-define=API_BASE_URL=...      -> any other host
 //   flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
 //
-// The default targets 10.0.2.2, which is how the Android emulator reaches the
-// host machine's localhost (where the DFX-Backend Docker container publishes
-// port 8000). A physical device on the same network needs the host's LAN IP
-// passed via --dart-define instead.
+// The default is the live production API so a release APK built without any
+// --dart-define can never ship pointing at a developer's localhost. Local work
+// against the Docker backend passes the emulator loopback explicitly:
+//
+//   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 class Env {
   const Env._();
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api/v1',
+    defaultValue: 'https://dfx-backend-lym0.onrender.com/api/v1',
   );
 
   /// Product images are served from `/media/<storage_path>` on the API host

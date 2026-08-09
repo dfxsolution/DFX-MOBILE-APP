@@ -112,6 +112,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                             fontWeight: FontWeight.bold,
                             color: JROSColors.ink)),
                     IconButton(
+                      tooltip: 'Close',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       icon: const Icon(Icons.close_rounded,

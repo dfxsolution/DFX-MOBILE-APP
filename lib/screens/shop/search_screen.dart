@@ -120,6 +120,7 @@ class _JewellerySearchScreenState
               child: Row(
                 children: [
                   IconButton(
+                    tooltip: 'Back',
                     icon: const Icon(Icons.arrow_back_rounded,
                         color: JROSColors.ink),
                     onPressed: () => Navigator.pop(context),
@@ -162,6 +163,7 @@ class _JewellerySearchScreenState
                               ),
                               if (_searchQuery.isNotEmpty)
                                 IconButton(
+                                  tooltip: 'Close',
                                   icon: const Icon(Icons.close_rounded,
                                       color: JROSColors.inkSoft, size: 20),
                                   onPressed: _clearSearch,

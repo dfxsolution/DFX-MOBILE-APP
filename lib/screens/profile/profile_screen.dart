@@ -143,42 +143,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: JROSColors.line),
                   ),
+                  // Both values are variable-length (customer IDs run ~20
+                  // chars); on a 320dp-wide phone an intrinsically sized Row
+                  // overflows, so each half takes an equal share and elides.
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Column(
-                        children: [
-                          const Text('Customer ID',
-                              style:
-                                  TextStyle(color: Colors.grey, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text(
-                              user.id.isEmpty
-                                  ? '—'
-                                  : user.id.toUpperCase(),
-                              style: const TextStyle(
-                                  color: JROSColors.ink,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          children: [
+                            const Text('Customer ID',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text(
+                                user.id.isEmpty ? '—' : user.id.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: JROSColors.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold)),
+                          ],
+                        ),
                       ),
                       Container(
                           height: 30,
                           width: 1,
                           color: JROSColors.line,
                           margin: const EdgeInsets.symmetric(horizontal: 16)),
-                      Column(
-                        children: [
-                          const Text('Mobile',
-                              style:
-                                  TextStyle(color: Colors.grey, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text('+91 ${user.mobileNumber}',
-                              style: const TextStyle(
-                                  color: JROSColors.ink,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          children: [
+                            const Text('Mobile',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text('+91 ${user.mobileNumber}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: JROSColors.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -215,7 +223,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
             ),
             clipBehavior: Clip.antiAlias,
-            child: Column(
+            // The card paints its own background, so the tiles need a
+            // transparent Material of their own for tap ink to be visible
+            // (and to satisfy ListTile's debug assertion).
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
               children: [
                 ListTile(
                   title: const Text('Profile Details',
@@ -338,6 +351,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           fontWeight: FontWeight.bold, color: JROSColors.gold)),
                 ),
               ],
+              ),
             ),
           ),
           const SizedBox(height: 24),

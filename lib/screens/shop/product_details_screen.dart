@@ -160,6 +160,7 @@ class _ProductDetailsHeroScreenState
           elevation: 0,
           actions: [
             IconButton(
+              tooltip: 'Share',
               icon: const Icon(Icons.share_outlined),
               onPressed: () {
                 Share.share(
@@ -173,6 +174,7 @@ class _ProductDetailsHeroScreenState
                     ref.watch(isWishlistedProvider(widget.productId));
                 final isToggling = ref.watch(wishlistToggleProvider);
                 return IconButton(
+                  tooltip: 'Wishlist',
                   icon: Icon(
                     isWishlisted
                         ? Icons.favorite_rounded

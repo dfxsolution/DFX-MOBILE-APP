@@ -137,6 +137,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   hintText: '••••••••',
                   border: InputBorder.none,
                   suffixIcon: IconButton(
+                    tooltip: 'Toggle password visibility',
                     icon: Icon(
                         _obscureCurrent
                             ? Icons.visibility_off
@@ -161,6 +162,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   hintText: '••••••••',
                   border: InputBorder.none,
                   suffixIcon: IconButton(
+                    tooltip: 'Toggle password visibility',
                     icon: Icon(
                         _obscureNew ? Icons.visibility_off : Icons.visibility,
                         color: JROSColors.inkSoft,
@@ -190,6 +192,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                   hintText: '••••••••',
                   border: InputBorder.none,
                   suffixIcon: IconButton(
+                    tooltip: 'Toggle password visibility',
                     icon: Icon(
                         _obscureConfirm
                             ? Icons.visibility_off

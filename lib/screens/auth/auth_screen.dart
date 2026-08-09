@@ -336,6 +336,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           const TextStyle(color: Colors.grey, fontSize: 14),
                       border: InputBorder.none,
                       suffixIcon: IconButton(
+                        tooltip: 'Toggle password visibility',
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_off
@@ -390,6 +391,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           const TextStyle(color: Colors.grey, fontSize: 14),
                       border: InputBorder.none,
                       suffixIcon: IconButton(
+                        tooltip: 'Toggle password visibility',
                         icon: Icon(
                           _obscureConfirmPassword
                               ? Icons.visibility_off
@@ -453,6 +455,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           const TextStyle(color: Colors.grey, fontSize: 14),
                       border: InputBorder.none,
                       suffixIcon: IconButton(
+                        tooltip: 'Toggle password visibility',
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_off

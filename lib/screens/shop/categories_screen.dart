@@ -65,6 +65,7 @@ class CategoriesScreen extends ConsumerWidget {
         iconTheme: const IconThemeData(color: JROSColors.ink),
         actions: [
           IconButton(
+            tooltip: 'Search',
             icon: const Icon(Icons.search_rounded),
             onPressed: () {
               Navigator.push(

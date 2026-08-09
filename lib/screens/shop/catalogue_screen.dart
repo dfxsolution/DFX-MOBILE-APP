@@ -115,6 +115,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
         iconTheme: const IconThemeData(color: JROSColors.ink),
         actions: [
           IconButton(
+            tooltip: 'Search',
             icon: const Icon(Icons.search),
             onPressed: () {
               Navigator.push(
@@ -131,6 +132,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
             },
           ),
           IconButton(
+            tooltip: 'Wishlist',
             icon: const Icon(Icons.favorite_border),
             onPressed: () {
               Navigator.push(

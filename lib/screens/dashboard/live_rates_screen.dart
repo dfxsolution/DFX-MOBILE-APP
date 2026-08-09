@@ -159,6 +159,7 @@ class _LiveRatesScreenState extends ConsumerState<LiveRatesScreen>
             RotationTransition(
               turns: _refreshController,
               child: IconButton(
+                tooltip: 'Refresh rates',
                 icon: const Icon(Icons.sync_rounded, color: JROSColors.gold),
                 onPressed: isLoading ? null : _loadData,
               ),
